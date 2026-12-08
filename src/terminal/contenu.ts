@@ -2,6 +2,7 @@
  * The career comes from the site's data (data/parcours.ts). Plain data and small functions, to be rewritten freely. */
 
 import { parcours } from "../data/parcours.ts"
+import type { Shape } from "./nuee.ts"
 
 export { parcours }
 
@@ -29,23 +30,28 @@ export interface Project {
   kind: string
   text: string
   links: { label: string; url: string }[]
+  /** What the flock draws for it, as on the site: its logo. */
+  shape: Shape
 }
 
 export const PROJECTS: Project[] = [
   {
     title: "Outillage IA",
+    shape: "maxds",
     kind: "au sein de MaxDS",
     text: "Pour que Claude travaille comme nous, et que tout le monde puisse cooker ses idées sans prise de tête : maxtech, notre marketplace de plugins Claude Code, et Maxou, notre compagnon à la sauce MaxDS. Aussi des talks et des ateliers sur les agents IA.",
     links: [],
   },
   {
     title: "MaxDS CV",
+    shape: "cv",
     kind: "outil interne · MaxDS",
     text: "L’app où vivent nos CV. Chacun y fait le sien, ou importe un CV existant, repris au format maison. Tous ressortent en page web au design léché, et se téléchargent en PDF.",
     links: [],
   },
   {
     title: "Angular Tiptap Editor",
+    shape: "editor",
     kind: "open source · npm · Angular 18+ · MIT",
     text: "L’éditeur que je cherchais pour Angular, alors je l’ai fait : l’aisance de Notion et d’Obsidian, tout sur mesure, et on y glisse même ses composants Angular.",
     links: [
@@ -56,6 +62,7 @@ export const PROJECTS: Project[] = [
   },
   {
     title: "etourneau",
+    shape: "starling",
     kind: "open source · npm",
     text: "Mon identité visuelle, un étourneau : sa silhouette, son plumage, son mouvement, et la nuée qui accompagne ce site. Et ce terminal. Le moteur de la nuée, sans la marque, est open source aussi.",
     links: [

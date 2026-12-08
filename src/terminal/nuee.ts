@@ -4,6 +4,7 @@
  * app gives it, and writes words in the brand's type (lettering.ts), landing bird by bird. For the game (falcon.ts), it
  * follows a lead point, and a falcon scatters it and takes the birds it touches. */
 import { type Frame, type Rect, setCell } from "tui"
+import { shapes } from "etourneau/murmuration"
 import { createLettering, placesOf } from "./lettering.ts"
 
 // The night, and the flock's purples, sparse to dense (etourneau/tokens, dark theme). A cell takes 0xrrggbb.
@@ -65,6 +66,9 @@ let clock = 0
 // The word written, the next one, and the zone where the spare birds circle.
 let lettering: ReturnType<typeof createLettering> | null = null
 let word: string | null = null
+// The shape the flock draws, as the site's flock draws each project (etourneau/murmuration's shapes), or null.
+let figure: Shape | null = null
+export type Shape = keyof typeof shapes
 let zone: { x: number; y: number; rx: number; ry: number } | null = null
 // The game: the point the flock follows instead of its wandering one, and the falcon, with the birds it took.
 let leader: [number, number] | null = null
@@ -74,6 +78,15 @@ let taken = 0
 /** The brand's type, Bricolage Grotesque 800, as the bytes of its font file. */
 export function useFont(bytes: Uint8Array) {
   lettering = createLettering(bytes)
+  // the shapes that write (the editor's keys) take the brand's type too, when the worker can load it
+  if (typeof FontFace !== "undefined" && "fonts" in self)
+    new FontFace("Bricolage Grotesque", bytes.slice().buffer, { weight: "800" })
+      .load()
+      .then((face) => {
+        ;(self as unknown as { fonts: FontFaceSet }).fonts.add(face)
+        if (figure) form(figure)
+      })
+      .catch(() => {})
 }
 
 const bird = (): Bird => ({
@@ -105,6 +118,7 @@ function resize(c: number, r: number) {
   dots = new Uint8Array(c * r)
   crowd = new Uint8Array(c * r)
   if (word) write(word)
+  else if (figure) form(figure)
 }
 
 /** As many birds as `n`, from 20 to 20,000. */
@@ -113,6 +127,7 @@ export function setCount(n: number) {
   while (birds.length < count) birds.push(bird())
   birds.length = count
   if (word) write(word)
+  else if (figure) form(figure)
 }
 
 function takeOff(b: Bird) {
@@ -159,6 +174,7 @@ function regroup(places: [number, number][]) {
 export function write(text: string) {
   if (!lettering) return
   word = text
+  figure = null
   const dw = vw / PX
   const dh = vh / PX
   // a word is wide and short: in a wide frame, the height is what limits it, so it may take nearly half of it
@@ -171,9 +187,41 @@ export function write(text: string) {
   regroup(places.map(([x, y]) => [(ox + x + 0.5) * PX, (oy + y + 0.5) * PX]))
 }
 
+/** Lands the flock on a shape of the site, as large as fits, a little low; the spare birds circle above it. The
+ * shape draws on a canvas: without one (not in a worker), the flock flies on. */
+export function form(name: Shape) {
+  const draw = shapes[name] as (g: OffscreenCanvasRenderingContext2D) => void
+  if (!draw || typeof OffscreenCanvas === "undefined" || !vw) return
+  word = null
+  figure = name
+  const dw = Math.floor(vw / PX)
+  const dh = Math.floor(vh / PX)
+  // the shapes' frame is 720 × 640; a dot is a pixel of it, scaled
+  const k = Math.min((dw * 0.9) / 720, (dh * 0.84) / 640)
+  const width = Math.max(1, Math.round(720 * k))
+  const height = Math.max(1, Math.round(640 * k))
+  const g = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true })
+  if (!g) return
+  g.scale(k, k)
+  g.fillStyle = g.strokeStyle = "#000"
+  draw(g)
+  const pixels = g.getImageData(0, 0, width, height).data
+  const data = new Uint8Array(width * height)
+  for (let i = 0; i < data.length; i++) data[i] = (pixels[i * 4 + 3] as number) > 128 ? 1 : 0
+  const places = placesOf({ width, height, data }, Math.round(birds.length * WRITERS))
+  const ox = (dw - width) / 2
+  const oy = (dh - height) * 0.75
+  zone = { x: vw / 2, y: Math.max(12, oy * PX * 0.5), rx: width * PX * 0.3, ry: Math.max(12, oy * PX * 0.4) }
+  regroup(places.map(([x, y]) => [(ox + x + 0.5) * PX, (oy + y + 0.5) * PX]))
+}
+
+/** The shape the flock holds, if it holds one. */
+export const shape = () => figure
+
 /** The birds leave their places and fly freely. */
 export function fly() {
   word = null
+  figure = null
   zone = null
   regroup([])
 }
