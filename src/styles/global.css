@@ -531,3 +531,15 @@ h1 .deux { color: var(--fe-primary); display: block; }
   .copier.copie .coche-ballon { animation: none; opacity: 0; }
   #adresse { transition: none; }
 }
+
+/* Le bouton du terminal (scripts/terminal.js) : le jumeau de la bascule de thème, son >_ en violet. */
+.terminal-bouton {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; margin-left: 6px;
+  border-radius: 10px; border: 1.5px solid var(--fe-border); background: transparent;
+  font: 700 15px/1 var(--fe-font-code); color: var(--fe-primary); letter-spacing: -.02em;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--fe-duration-flash) var(--fe-ease-out);
+}
+.terminal-bouton:active { transform: scale(.97); }
+.terminal-bouton:focus-visible { outline: 2px solid var(--fe-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .terminal-bouton:active { transform: none; } }

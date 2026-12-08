@@ -16,13 +16,29 @@ const favicons = {
   },
 };
 
+// Le terminal (src/terminal) fait tourner tui dans un worker, qui n'a pas de node:fs : tui n'y écrit qu'au descripteur
+// du terminal, pour le collage. Un module vide le remplace, dans le worker seulement.
+const sansFs = {
+  name: 'sans-fs',
+  enforce: 'pre',
+  resolveId: (id) => (id === 'node:fs' ? '\0sans-fs' : null),
+  load: (id) => (id === '\0sans-fs' ? 'export const writeSync = () => {};' : null),
+};
+
 // Le site reste statique ; seule la route /api/contact tourne côté serveur (fonction Vercel).
 export default defineConfig({
   site: 'https://florian-etourneau.dev',
   adapter: vercel(),
   integrations: [favicons],
   // Le build écrit dans .vercel/ : le serveur de dev ne doit pas recharger la page pour autant.
-  vite: { server: { watch: { ignored: ['**/.vercel/**'] } } },
+  // Le worker du terminal charge tui et la nuée à la demande : il lui faut des modules ES.
+  // Le terminal n'est importé qu'à « nuée » : ses dépendances sont préparées dès le lancement du dev, sinon Vite les
+  // découvre en retard, les reprépare et la page garde des liens périmés (504 Outdated Optimize Dep).
+  vite: {
+    server: { watch: { ignored: ['**/.vercel/**'] } },
+    optimizeDeps: { include: ['@wterm/dom', '@wterm/ghostty', 'tui', 'opentype.js/dist/opentype.mjs'] },
+    worker: { format: 'es', plugins: () => [sansFs] },
+  },
   env: {
     schema: {
       // Clé API Resend, à déclarer dans Vercel (Settings → Environment Variables) et dans .env en local.

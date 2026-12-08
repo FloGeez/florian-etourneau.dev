@@ -1,0 +1,34 @@
+/* Le terminal : tout l’écran, comme une app tui qu’on lance ; il sort du bouton qui l’ouvre et y rentre (ouvrir.ts
+   donne la place du bouton dans --depuis). La nuit du thème sombre quel que soit le thème, en JetBrains Mono. Il s’ouvre en découpe (clip-path) plutôt qu’en échelle :
+   wterm mesure ses lignes à l’ouverture, une échelle fausserait la mesure. */
+.terminal {
+  position: fixed; inset: 0; z-index: 1000; height: 100dvh;
+  background: #0d0912; overflow: hidden;
+  /* fermé : la taille du bouton, à sa place ; sans bouton, un point en haut à droite */
+  clip-path: inset(var(--depuis, 20px 20px calc(100% - 21px) calc(100% - 21px)) round 8px);
+  opacity: 0;
+  transition: clip-path var(--fe-duration-medium) var(--fe-ease-out), opacity var(--fe-duration-short) var(--fe-ease-out);
+}
+.terminal.ouvert { clip-path: inset(0); opacity: 1; }
+/* une flèche, et une main sur ce qui se clique (l’app le dit, app.ts) : ce n’est pas du texte à sélectionner */
+.terminal, .terminal * { cursor: default; }
+.terminal.main, .terminal.main * { cursor: pointer; }
+.terminal .wterm {
+  position: absolute; inset: 0;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-radius: 0; box-shadow: none;
+  --term-bg: #0d0912;
+  --term-fg: #f2eef7;
+  --term-cursor: #c8b3fa;
+  --term-selection-bg: #2e1d4a;
+  --term-font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --term-font-size: 14px;
+}
+/* le champ caché qui reçoit le clavier : en 16 px, iOS ne zoome pas dessus */
+.terminal textarea { font-size: 16px; }
+@media (max-width: 640px) {
+  .terminal .wterm { padding-left: 8px; padding-right: 8px; --term-font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal, .terminal.ouvert { clip-path: none; transition: opacity var(--fe-duration-short) linear; }
+}
