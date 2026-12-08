@@ -1,7 +1,8 @@
 /* Ouvre le terminal : une fenêtre sur la page floutée, où le moteur de Ghostty en wasm (@wterm/ghostty) peint ce
  * qu’écrit l’app tui, qui tourne dans un worker (worker.ts). Chargé à la demande : rien de tout ça ne pèse sur la page
  * tant qu’on ne l’a pas ouvert. La première pastille de sa barre, Échap ou exit le referme, et le focus revient où il était ;
- * derrière, la page ne défile plus. */
+ * derrière, la page ne défile plus. Il sort du bouton cliqué et y rentre quand on clique sa pastille ; au clavier, il
+ * paraît et disparaît d’un coup, comme un geste qu’on répète. */
 import { WTerm } from "@wterm/dom"
 import { GhosttyCore } from "@wterm/ghostty"
 import "@wterm/dom/css"
@@ -41,14 +42,16 @@ function fenetre() {
   return { cadre, vitre, barre, fermer, surface }
 }
 
-/** Ouvre le terminal, depuis `bouton` s’il y en a un : la fenêtre en sort, et y rentre à la fermeture. */
-export async function ouvrir(bouton?: Element | null) {
+/** Ouvre le terminal, depuis `bouton` s’il y en a un : la fenêtre en sort, et y rentre à la fermeture ; d’un coup si on
+ * l’ouvre au `clavier`. */
+export async function ouvrir(bouton?: Element | null, clavier = false) {
   if (term) return term.focus()
   if (enCours) return
   enCours = true
   const racine = document.documentElement
   const avant = document.activeElement as HTMLElement | null
   const { cadre, vitre, barre, fermer: croix, surface } = fenetre()
+  cadre.classList.toggle("instant", clavier)
   document.body.append(cadre)
   // la fenêtre fermée a la place du bouton, mesurée depuis ses bords à elle
   const place = bouton?.getBoundingClientRect()
@@ -59,10 +62,13 @@ export async function ouvrir(bouton?: Element | null) {
   }
   racine.dataset.terminal = ""
   racine.style.overflow = "hidden"
+  // la barre du navigateur, sur un téléphone, prend le fond de la fenêtre, qui couvre l’écran ; elle revient à la fermeture
+  const barres = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((meta) => [meta, meta.content] as const)
 
   let worker: Worker | null = null
   // le moteur peint dans les couleurs de la fenêtre, celles des jetons sombres (terminal.css)
   const jeton = (nom: string) => getComputedStyle(cadre).getPropertyValue(nom).trim()
+  for (const [meta] of barres) meta.content = jeton("--fe-bg")
   const core = await GhosttyCore.load({ foregroundColor: jeton("--fe-text"), backgroundColor: jeton("--fe-bg") })
   const ouvert = new WTerm(surface, {
     core,
@@ -76,9 +82,12 @@ export async function ouvrir(bouton?: Element | null) {
   enCours = false
 
   let ferme = false
-  function fermer() {
+  /** Referme le terminal : la fenêtre rentre dans son bouton, sauf `instant` (Échap, exit). */
+  function fermer(instant = false) {
     if (ferme) return
     ferme = true
+    cadre.classList.toggle("instant", instant)
+    for (const [meta, couleur] of barres) meta.content = couleur
     worker?.terminate()
     worker = null
     cadre.classList.remove("ouvert")
@@ -94,10 +103,11 @@ export async function ouvrir(bouton?: Element | null) {
       cadre.remove()
       term = null
     }
+    if (instant) return fin()
     vitre.addEventListener("transitionend", (event) => event.target === vitre && fin())
     setTimeout(fin, 600)
   }
-  croix.addEventListener("click", fermer)
+  croix.addEventListener("click", () => fermer())
   // un clic ailleurs sur la barre laisse le clavier au terminal
   barre.addEventListener("mousedown", (event) => {
     if (event.target !== croix && !croix.contains(event.target as Node)) {
@@ -110,7 +120,7 @@ export async function ouvrir(bouton?: Element | null) {
   worker.addEventListener("message", (event: MessageEvent) => {
     const message = event.data
     if (message.type === "out") ouvert.write(message.data)
-    else if (message.type === "exit") fermer()
+    else if (message.type === "exit") fermer(true)
     else if (message.type === "main") cadre.classList.toggle("main", message.hand)
     else if (message.type === "ouvre") {
       // un mail s’ouvre sur place, un lien dans un nouvel onglet
