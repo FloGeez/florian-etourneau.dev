@@ -6,10 +6,10 @@
  * the links, the folders. A status line at the bottom, as tmux keeps one. It runs in a Web Worker
  * (worker.ts), on the whole screen the site gives it from its header button or Ctrl K (ouvrir.ts). */
 import { type Frame, Input, type Key, matchesShortcut, paint, type Rect, setCell, text, truncate, widthOf, wrap } from "tui"
-import { answer, card, type Ink, type Line, parcours, pathOf, PROJECTS, type Suggestion, suggestions, TABS, type Tab } from "./contenu.ts"
+import { answer, card, FOLDERS, type Ink, type Line, parcours, pathOf, PROJECTS, type Suggestion, suggestions, TABS, type Tab } from "./contenu.ts"
 import { play, playing, steer, stop, tick, total } from "./falcon.ts"
 import { type Logo, logo } from "./logo.ts"
-import { animate, fly, setCount, size, write, writing } from "./nuee.ts"
+import { animate, fly, form, setCount, shape, size, write, writing } from "./nuee.ts"
 
 export { calm, useFont } from "./nuee.ts"
 
@@ -27,9 +27,8 @@ const ORANGE = "#DC8F6C"
 const SWATCHES = ["#7D4FC8", "#9571DA", "#AE92EA", "#C8B3FA", "#DFD3FF", "#DC8F6C"]
 // Under this many columns (a phone), the views stack instead of sitting side by side.
 const NARROW = 72
-// From this many columns (a computer's screen), the home spreads out and the text tabs keep a reading width.
+// From this many columns (a computer's screen), the home spreads out.
 const WIDE = 120
-const MEASURE = 100
 // The most lines the menu shows: every command
 const MENU = 20
 const WELCOME: Line[] = [
@@ -90,10 +89,14 @@ function link(frame: Frame, x: number, y: number, label: string, look: ReturnTyp
 }
 
 function show(next: Tab) {
+  // the welcome is for the first look; one goes elsewhere, it goes
+  if (said === WELCOME && next !== tab) said = []
   if (tab === "flock" && next !== "flock") {
     stop()
     fly()
   }
+  // the projects' flock draws the chosen one; elsewhere, it flies
+  if (tab === "projects" && next !== "projects") fly()
   // the flock's tab never opens empty: it greets, and says how to make it write
   else if (next === "flock" && tab !== "flock" && !writing()) {
     write("bonjour")
@@ -236,30 +239,135 @@ function projects(frame: Frame, body: Rect, narrow: boolean) {
   if (!narrow) for (let row = body.y; row <= Math.min(y, body.y + body.rows - 1); row++) text(frame, x - 2, row, "│", style(LINE))
 }
 
+/** A pane, as lazygit draws them: a rounded border with its title in it, and a note in the bottom one. The pane that
+ * has the keys is lit. Returns the room inside, one column of air on each side. */
+function pane(frame: Frame, rect: Rect, title: string, lit: boolean, note = ""): Rect {
+  const edge = style(lit ? "#7D4FC8" : LINE)
+  const inner = rect.columns - 2
+  const bottom = rect.y + rect.rows - 1
+  text(frame, rect.x, rect.y, `╭${"─".repeat(inner)}╮`, edge)
+  text(frame, rect.x + 2, rect.y, ` ${title} `, style(lit ? PRIMARY : MUTED, NIGHT, true))
+  for (let y = rect.y + 1; y < bottom; y++) {
+    text(frame, rect.x, y, "│", edge)
+    text(frame, rect.x + rect.columns - 1, y, "│", edge)
+  }
+  text(frame, rect.x, bottom, `╰${"─".repeat(inner)}╯`, edge)
+  if (note) text(frame, rect.x + rect.columns - 3 - widthOf(note), bottom, ` ${note} `, style(PALE))
+  return { x: rect.x + 2, y: rect.y + 1, columns: rect.columns - 4, rows: rect.rows - 2 }
+}
+
+/** The projects in panes: the list on the left, the chosen one's file on the right, its links under it. ↑↓ choose,
+ * ⏎ opens the first link, a click chooses or opens. */
+function projectPanes(frame: Frame, area: Rect) {
+  const listWidth = Math.max(28, Math.min(40, Math.floor(area.columns * 0.28)))
+  const list = pane(frame, { ...area, columns: listWidth }, "projects", true, `${chosen + 1} sur ${PROJECTS.length}`)
+  PROJECTS.forEach((project, i) => {
+    const y = list.y + 1 + i * 3
+    if (y + 1 >= list.y + list.rows) return
+    const on = i === chosen
+    const bg = on ? BAR : NIGHT
+    if (on) {
+      paint(frame, { x: list.x - 1, y, columns: list.columns + 2, rows: 2 }, { bg })
+      text(frame, list.x - 1, y, "▌", style(PRIMARY, bg))
+      text(frame, list.x - 1, y + 1, "▌", style(PRIMARY, bg))
+    }
+    text(frame, list.x + 1, y, `0${i + 1}`, style(on ? PRIMARY : PALE, bg, true))
+    link(frame, list.x + 5, y, truncate(project.title, list.columns - 6), style(on ? TEXT : MUTED, bg, on), () => {
+      chosen = i
+    })
+    text(frame, list.x + 5, y + 1, truncate(project.kind.split(" · ")[0] ?? "", list.columns - 6), style(PALE, bg))
+  })
+  // the file, and its links under it
+  const project = PROJECTS[chosen]!
+  const right = { x: area.x + listWidth + 1, y: area.y, columns: area.columns - listWidth - 1, rows: area.rows }
+  const linksHeight = Math.max(1, project.links.length) + 2
+  const file = FOLDERS.projects[chosen]!.name
+  const preview = pane(frame, { ...right, rows: right.rows - linksHeight }, `~/projects/${file}`, false)
+  // the flock draws the project beside the text, or under it: where the shape (720 × 640, in dots) comes out larger
+  const fits = (columns: number, rows: number) => Math.min((columns * 2) / 720, (rows * 4) / 640)
+  const beside = preview.columns >= 100 && fits(preview.columns - 58, preview.rows) > fits(preview.columns, preview.rows - 12)
+  const measure = beside ? 54 : Math.min(preview.columns - 2, 88)
+  let y = preview.y + 1
+  text(frame, preview.x + 1, y, project.title, style(TEXT, NIGHT, true))
+  for (const line of wrap(project.kind, measure)) text(frame, preview.x + 1, ++y, line, style(VIOLET))
+  y++
+  for (const line of wrap(project.text, measure)) if (++y < preview.y + preview.rows) text(frame, preview.x + 1, y, line, style(MUTED))
+  const sky = beside
+    ? { x: preview.x + 58, y: preview.y, columns: preview.columns - 58, rows: preview.rows }
+    : { x: preview.x, y: y + 2, columns: preview.columns, rows: preview.y + preview.rows - y - 2 }
+  if (sky.rows >= 8) {
+    flock(frame, sky)
+    if (shape() !== project.shape) form(project.shape)
+  }
+  const links = pane(frame, { ...right, y: right.y + right.rows - linksHeight, rows: linksHeight }, "links", false, project.links.length ? "⏎ ouvre le premier" : "")
+  if (!project.links.length) text(frame, links.x + 1, links.y, "un outil interne, sans lien public", style(PALE))
+  project.links.forEach(({ label, url }, i) => {
+    text(frame, links.x + 1, links.y + i, i === 0 ? "⏎" : "·", style(i === 0 ? ORANGE : PALE))
+    link(frame, links.x + 3, links.y + i, label, style(ORANGE), () => open(url))
+    text(frame, links.x + 16, links.y + i, truncate(url.replace(/^https:\/\//, ""), Math.max(0, links.columns - 17)), style(PALE))
+  })
+}
+
+/** The career as a tree, as `tree` shows a folder: each company, its role, its missions under it; the periods in a
+ * column, as a listing has its dates. In the middle of its room, and airier when the room is tall. */
 function career(frame: Frame, body: Rect) {
-  const lines: [string, string][][] = []
-  const width = body.columns
+  type Row = [string, string][]
+  const entries: { name: Row; periode: string; poste: Row; years: number }[] = []
   parcours.forEach((job, i) => {
     const last = i === parcours.length - 1
-    lines.push([[i ? "○ " : "● ", i ? PALE : PRIMARY], [NAMES[job.boite] ?? job.boite, "bold"], ["  " + job.periode, VIOLET]])
-    lines.push([["│ ", LINE], [job.poste, MUTED]])
+    // the company that sent its missions lasted as long as they did, as on the site
+    const years = job.annees ?? (job.missions ?? []).reduce((sum, m) => sum + m.annees, 0)
+    entries.push({ name: [[i ? "○ " : "● ", i ? PALE : PRIMARY], [NAMES[job.boite] ?? job.boite, "bold"]], periode: job.periode, poste: [["│ ", LINE], [job.poste, MUTED]], years })
     job.missions?.forEach((mission, j) => {
       const end = j === (job.missions?.length ?? 0) - 1
-      lines.push([["│  " + (end ? "└ " : "├ "), LINE], [mission.boite, "bold"], ["  " + mission.periode, VIOLET]])
-      lines.push([["│  " + (end ? "  " : "│ "), LINE], [mission.poste, MUTED]])
+      entries.push({ name: [["│  " + (end ? "└ " : "├ "), LINE], [mission.boite, "bold"]], periode: mission.periode, poste: [["│  " + (end ? "  " : "│ "), LINE], [mission.poste, MUTED]], years: mission.annees })
     })
-    if (!last) lines.push([["│", LINE]])
+    if (!last) entries.push({ name: [["│", LINE]], periode: "", poste: [], years: 0 })
   })
-  lines.slice(0, body.rows).forEach((parts, row) => {
-    let x = body.x
-    for (const [words, colour] of parts) {
-      const room = body.x + width - x
-      if (room <= 0) break
+  // as on the site, birds perch on each line, one for two months: two to a cell, on its bottom row of dots
+  const perched = (years: number) => {
+    const n = Math.round(years * 6)
+    return "⣀".repeat(Math.floor(n / 2)) + (n % 2 ? "⡀" : "")
+  }
+  const periods = Math.max(...entries.map((e) => widthOf(e.periode))) + 3
+  const width = (row: Row) => row.reduce((w, [words]) => w + widthOf(words), 0)
+  const names = Math.max(...entries.map((e) => width(e.name))) + 4
+  const block = Math.min(body.columns, Math.max(...entries.map((e) => Math.max(names + periods + widthOf(perched(e.years)), width(e.poste)))))
+  // a row between the entries when the room has it, on top of the role under each
+  const lines = entries.reduce((n, e) => n + (e.poste.length ? 2 : 1), 0)
+  const air = body.rows >= lines + entries.length + 2
+  const height = lines + (air ? entries.filter((e) => e.poste.length).length - 1 : 0) + 2
+  const x0 = body.x + Math.max(0, Math.floor((body.columns - block) / 2))
+  let y = body.y + Math.max(0, Math.floor((body.rows - height) / 2.4))
+  const draw = (row: Row, x: number, room: number) => {
+    for (const [words, colour] of row) {
+      if (room <= 0 || y >= body.y + body.rows) return
       const shown = truncate(words, room)
-      text(frame, x, body.y + row, shown, colour === "bold" ? style(TEXT, NIGHT, true) : style(colour))
+      text(frame, x, y, shown, colour === "bold" ? style(TEXT, NIGHT, true) : style(colour))
       x += widthOf(shown)
+      room -= widthOf(shown)
+    }
+  }
+  entries.forEach((e, k) => {
+    draw(e.name, x0, block)
+    if (e.periode) text(frame, x0 + names, y, truncate(e.periode, Math.max(0, block - names)), style(VIOLET))
+    if (e.years) text(frame, x0 + names + periods, y, truncate(perched(e.years), Math.max(0, block - names - periods)), style(k === 0 ? PRIMARY : VIOLET))
+    if (!e.poste.length) return void y++
+    y++
+    draw(e.poste, x0, block)
+    y++
+    // the air: the tree's line goes on through it
+    const next = entries[k + 1]
+    if (air && next?.poste.length) {
+      const thread = e.poste[0]![0].replace(/[^│ ]/g, " ").trimEnd()
+      if (thread) text(frame, x0, y, thread, style(LINE))
+      y++
     }
   })
+  // the key, under the tree
+  const key = "⡀ un oiseau posé, deux mois"
+  const kx = Math.max(x0, Math.min(x0 + names + periods, body.x + body.columns - widthOf(key)))
+  if (++y < body.y + body.rows) text(frame, kx, y, truncate(key, body.x + body.columns - kx), style(PALE))
 }
 
 /** Puts `value` in the prompt, as if it had been typed. */
@@ -373,12 +481,17 @@ function action(piece: string, ink: Ink): (() => void) | null {
 }
 
 /** What the last command printed, above the box: a line or two as is; more, over the view, under a rule. */
-function printed(frame: Frame, top: number, columns: number) {
+/** What was said, a row a line: a line of one piece wraps, a line of several (a listing, a table) is cut at the edge. */
+function saidRows(columns: number): Line[] {
   const width = columns - 4
-  // a line of one piece wraps; a line of several (a listing, a table) is cut at the edge
-  const rows: Line[] = said.flatMap((line) =>
+  return said.flatMap((line) =>
     line.length === 1 ? wrap(line[0]![0], width).map((part): Line => [[part, line[0]![1]]]) : line.length ? [line] : [[]],
   )
+}
+
+function printed(frame: Frame, top: number, columns: number) {
+  const width = columns - 4
+  const rows = saidRows(columns)
   if (!rows.length) return
   const room = Math.max(2, top - 4)
   const shown = rows.length > room ? [...rows.slice(0, room - 1), [[`… ${rows.length - room + 1} lignes de plus`, "pale"]] as Line] : rows
@@ -451,14 +564,13 @@ export function view(frame: Frame) {
   const wide = columns >= WIDE
   // under the bar and over the said lines, the box and the status line
   const body = { x: 2, y: 2, columns: Math.max(1, columns - 4), rows: Math.max(1, rows - 9) }
-  // the text tabs keep a reading width, in the middle of a wide screen,
-  const measure = Math.min(body.columns, MEASURE)
-  // and, short as they are, sit a little higher than the middle
-  const lift = Math.max(1, Math.floor((body.rows - 14) / 3))
-  const page = wide ? { x: body.x + Math.floor((body.columns - measure) / 2), y: body.y + lift, columns: measure, rows: body.rows - lift } : body
+  // the projects in panes on a computer, from a row under the tabs to over the printed lines, as wide as the prompt's
+  // box; what was said takes two rows; past that, its rows and its rule come out of the panes, as long as they keep twenty
+  const spoken = saidRows(columns).length
+  const area = { x: 1, y: 2, columns: columns - 2, rows: spoken > 2 ? Math.max(Math.min(body.rows, 20), body.rows - spoken + 2) : body.rows }
   if (tab === "home") home(frame, body, narrow, wide)
-  else if (tab === "projects") projects(frame, page, narrow)
-  else if (tab === "career") career(frame, page)
+  else if (tab === "projects") narrow ? projects(frame, body, narrow) : projectPanes(frame, area)
+  else if (tab === "career") career(frame, narrow ? body : { ...body, x: body.x + 2, columns: body.columns - 4 })
   else flock(frame, body)
   prompt(frame, columns, rows, narrow)
   const { x, y } = frame.pointer
