@@ -222,8 +222,9 @@ function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElem
   // barre qui bouge encore n’attend pas le store.
   const retour = (de: number, vitesse: number, retard: number) =>
     apres(retard, ressort(0.28, 0, de > 0.01 ? -vitesse / de : 0)).map((x) => Math.min(1, de * (1 - x)))
+  // le store, court : un ressort sans rebond sur toute la hauteur traîne longtemps sur ses derniers pixels
   const [pa, pd] = ouvre
-    ? [apres(3, ressort(0.38, 0)), apres(15, ressort(0.45, 0))]
+    ? [ressort(0.38, 0), apres(14, ressort(0.3, 0))]
     : [retour(depuis.a, depuis.va, Math.abs(depuis.va) > 0.05 ? 0 : Math.round(7 * depuis.d)), retour(depuis.d, depuis.vd, 0)]
   const n = Math.max(pa.length, pd.length)
   const a = (p: number[], i: number) => p[Math.min(Math.max(i, 0), p.length - 1)]
@@ -265,10 +266,14 @@ function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElem
   for (const animation of animations) reprendre(animation, avant[animation.id])
   const [trajet] = animations
   const image = () => ((Number(trajet.currentTime) || 0) / duree) * (n - 1)
-  // le contour suit la découpe, image par image
+  // le contour suit la découpe, entre deux de ses images : un écran à 120 Hz en montre deux pour une
+  const entre = (i: number): Forme => {
+    const u = formes[Math.min(Math.floor(i), n - 1)], v = formes[Math.min(Math.ceil(i), n - 1)], p = i % 1
+    return { g: mix(u.g, v.g, p), h: mix(u.h, v.h, p), d: mix(u.d, v.d, p), b: mix(u.b, v.b, p), rh: mix(u.rh, v.rh, p), rb: mix(u.rb, v.rb, p) }
+  }
   const suivre = () => {
     if (!svg.isConnected) return
-    chemin.setAttribute("d", contour(formes[Math.round(image())] ?? formes[n - 1]))
+    chemin.setAttribute("d", contour(entre(Math.max(0, image()))))
     requestAnimationFrame(suivre)
   }
   suivre()
@@ -328,6 +333,12 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
   // la transformation en cours, s’il y en a une : une fermeture pendant l’ouverture la reprend d’où elle en est
   let ouverture: Transformation | null = null
 
+  // ce que l’app écrit en premier, que la transformation attend
+  let premier = () => {}
+  const ecrit = new Promise<void>((fini) => (premier = fini))
+  // la fenêtre paraît (ou se transforme) : fermée avant, elle s’en va d’un coup
+  let montre = false
+
   let ferme = false
   /** Referme le terminal : la fenêtre redevient le bouton, sauf `instant` (Échap, exit). */
   async function fermer(instant = false) {
@@ -348,7 +359,7 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
       bouton?.style.removeProperty("visibility")
       avant?.focus?.()
     }
-    if (instant) return fin()
+    if (instant || !montre) return fin()
     if (morphe) {
       cadre.classList.add("instant")
       const reprise = ["running", "paused"].includes(ouverture?.animations[0].playState ?? "") ? ouverture : null
@@ -378,7 +389,10 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
   worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
   worker.addEventListener("message", (event: MessageEvent) => {
     const message = event.data
-    if (message.type === "out") ouvert.write(message.data)
+    if (message.type === "out") {
+      ouvert.write(message.data)
+      premier()
+    }
     else if (message.type === "exit") fermer(true)
     else if (message.type === "main") cadre.classList.toggle("main", message.hand)
     else if (message.type === "ouvre") {
@@ -389,8 +403,16 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
   })
   worker.postMessage({ type: "start", columns: ouvert.cols, rows: ouvert.rows, reduced: reduit })
   ouvert.focus()
-  // la fenêtre ne change jamais d’échelle : wterm, qui se mesure avec getBoundingClientRect, compterait 950 colonnes
-  if (morphe && !clavier) ouverture = transformation(bouton as HTMLElement, cadre, vitre, barre, invite(surface), true)
+  if (morphe && !clavier) {
+    // le premier écran de l’app, que wterm peint d’un bloc (70 ms, un long frame) : avant le trajet, qu’il figerait
+    // au départ du store ; l’invite, mesurée ensuite, est alors à sa place
+    await Promise.race([ecrit, new Promise((fini) => setTimeout(fini, 400))])
+    await new Promise((fini) => requestAnimationFrame(() => requestAnimationFrame(fini)))
+    if (ferme) return
+    // la fenêtre ne change jamais d’échelle : wterm, qui se mesure avec getBoundingClientRect, compterait 950 colonnes
+    ouverture = transformation(bouton as HTMLElement, cadre, vitre, barre, invite(surface), true)
+  }
+  montre = true
   // le bouton est devenu la fenêtre : il n’est plus dans l’en-tête tant qu’elle est ouverte
   if (bouton) bouton.style.visibility = "hidden"
   if (ouverture) cadre.classList.add("ouvert")
