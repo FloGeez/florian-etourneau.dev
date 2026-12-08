@@ -14,9 +14,13 @@
   },
   "dependencies": {
     "@astrojs/vercel": "^11.0.11",
+    "@wterm/dom": "^0.6.1",
+    "@wterm/ghostty": "^0.6.1",
     "altcha-lib": "^2.5.0",
     "astro": "^7.3.0",
-    "etourneau": "^1.0.0"
+    "etourneau": "^1.0.0",
+    "opentype.js": "^2.0.0",
+    "tui": "^0.3.0"
   },
   "engines": {
     "node": ">=22.12.0"

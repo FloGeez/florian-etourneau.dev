@@ -10,6 +10,7 @@ import { initFamille } from './famille.js';
 import { initCopier } from './copier.js';
 import { initContact } from './contact.js';
 import { initPlanche } from './planche.js';
+import { initTerminal } from './terminal.js';
 import './sous-le-capot.js';         // un mot pour qui ouvre les DevTools
 
 const accueil = initSceneAccueil();      // le fil, l’oiseau et le panier
@@ -22,6 +23,7 @@ initRennes();                             // l’heure et la météo
 initFamille();                            // le retour au nid, le dribble
 initCopier();
 initContact(document.getElementById('formulaire'), document.getElementById('ecrire'), document.getElementById('envoi'));
+initTerminal();                           // le bouton >_ de l’en-tête, et Ctrl K
 
 // Au défilement, une fois par image : la nuée puis l’envol
 let attente = false;
