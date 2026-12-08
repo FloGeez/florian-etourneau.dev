@@ -419,4 +419,9 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
   if (bouton) bouton.style.visibility = "hidden"
   if (ouverture) cadre.classList.add("ouvert")
   else requestAnimationFrame(() => cadre.classList.add("ouvert"))
+  // la fenêtre posée, on ne voit plus la page que floutée, sur ses bords : ce qui y bouge peut s’arrêter (la nuée,
+  // scenes.js) ; pendant qu’elle se déroule, la page vit encore autour
+  const posee = () => { if (!ferme) racine.dataset.terminal = "ouvert" }
+  if (ouverture) ouverture.animations[0].finished.then(posee, () => {})
+  else posee()
 }
