@@ -31,7 +31,42 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, classe: string, ...co
 // la pastille qui ferme : son rond et sa croix dans un même dessin, pour qu’ils restent concentriques à toute échelle
 const CROIX = '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6"/><path d="M4 4 L8 8 M8 4 L4 8"/></svg>'
 
-/** La fenêtre, en verre : sa barre (les pastilles, dont la première ferme ; qui) et son écran, où wterm se pose
+/** Une traînée de brume : son centre et ses rayons (en part de la fenêtre), son angle, sa couleur (un jeton sombre) et
+ * sa force. */
+type Voile = [x: number, y: number, rx: number, ry: number, angle: number, jeton: string, force: number]
+
+// les nuées du fond, comme une murmuration au loin : des voiles qui se chevauchent, ses violets discrets en haut et
+// dans un coin, la chaleur du bec, en bas, un peu à droite
+const NUEES: Voile[] = [
+  [0.62, 1.02, 0.24, 0.13, -0.05, "--fe-dark-accent", 0.1],
+  [0.74, 0.99, 0.13, 0.08, 0.12, "--fe-dark-accent", 0.06],
+  [0.8, 0.14, 0.3, 0.09, -0.35, "--fe-dark-logo-wing", 0.12],
+  [0.97, 0.06, 0.2, 0.08, -0.3, "--fe-dark-logo-wing", 0.08],
+  [0.26, 0.1, 0.32, 0.11, 0.08, "--fe-dark-primary-soft", 0.2],
+  [0.1, 0.84, 0.26, 0.08, -0.3, "--fe-dark-birds-2", 0.05],
+  [0.03, 0.92, 0.16, 0.07, -0.2, "--fe-dark-birds-2", 0.04],
+  [0.56, 0.58, 0.3, 0.035, -0.4, "--fe-dark-birds-2", 0.03],
+]
+
+/** Les nuées, au fond de la fenêtre : chaque voile, un dégradé elliptique incliné, qui s’efface comme un flou (le
+ * navigateur les trame, en pleine résolution : pas de paliers sur un fond presque noir). */
+function nuees() {
+  const voiles = NUEES.map(([x, y, rx, ry, angle, jeton, force]) => {
+    const voile = el("span", "")
+    // le flou déborde de la forme : d’un huitième de la largeur, d’un cinquième de la hauteur
+    const [l, h] = [rx + 0.12, ry + 0.2]
+    const teinte = (part: number) => `color-mix(in srgb, var(${jeton}) ${Math.round(force * part * 1000) / 10}%, transparent)`
+    voile.style.cssText = `left:${(x - l) * 100}%;top:${(y - h) * 100}%;width:${l * 200}%;height:${h * 200}%;` +
+      `transform:rotate(${angle}rad);background:radial-gradient(closest-side, ${teinte(1)}, ${teinte(0.85)} 25%, ` +
+      `${teinte(0.5)} 50%, ${teinte(0.18)} 75%, transparent)`
+    return voile
+  })
+  const fond = el("div", "nuees", ...voiles)
+  fond.ariaHidden = "true"
+  return fond
+}
+
+/** La fenêtre : sa barre (les pastilles, dont la première ferme ; qui) et son écran, où wterm se pose
  * dans un élément à lui (il y met sa classe). */
 function fenetre() {
   const fermer = el("button", "fermer")
@@ -41,9 +76,9 @@ function fenetre() {
   fermer.innerHTML = CROIX
   const pastilles = el("div", "pastilles", fermer, el("span", ""), el("span", ""))
   const titre = el("span", "titre", "florian@etourneau")
-  const barre = el("div", "barre verre", pastilles, titre)
+  const barre = el("div", "barre", pastilles, titre)
   const surface = el("div", "")
-  const vitre = el("div", "fenetre verre", barre, el("div", "ecran", surface))
+  const vitre = el("div", "fenetre", nuees(), barre, el("div", "ecran", surface))
   const cadre = el("div", "terminal", vitre)
   cadre.role = "dialog"
   cadre.ariaLabel = "Terminal"
@@ -59,13 +94,13 @@ function boite(element: Element): Boite {
   return { x: left, y: top, l: width, h: height }
 }
 
-/** Un ressort à la façon d’Apple, sa durée perçue `d` en secondes et son `rebond` : où il en est, image par image
- * (60 par seconde), jusqu’à ce qu’il se pose. */
-function ressort(d: number, rebond: number) {
+/** Un ressort à la façon d’Apple, sa durée perçue `d` en secondes et son `rebond`, lancé à la vitesse `elan` (par
+ * seconde) : où il en est, image par image (60 par seconde), jusqu’à ce qu’il se pose. */
+function ressort(d: number, rebond: number, elan = 0) {
   const raideur = (2 * Math.PI / d) ** 2
   const amorti = (4 * Math.PI * (1 - rebond)) / d
   const pas = 1 / 240
-  let x = 0, v = 0
+  let x = 0, v = elan
   const points = [0]
   while (points.length < 240) {
     for (let i = 0; i < 4; i++) {
@@ -83,11 +118,6 @@ function ressort(d: number, rebond: number) {
 /** Une opacité qui passe de `de` à `vers` entre deux moments du trajet (de 0 à 1). */
 const fondu = (de: number, vers: number, debut: number, fin: number) => [
   { opacity: de }, { opacity: de, offset: debut }, { opacity: vers, offset: fin }, { opacity: vers },
-]
-
-/** Une propriété qui passe de la valeur `de` à `vers` entre deux moments du trajet. */
-const passe = (propriete: string, de: string, vers: string, debut: number, fin: number) => [
-  { [propriete]: de }, { [propriete]: de, offset: debut }, { [propriete]: vers, offset: fin }, { [propriete]: vers },
 ]
 
 /** Un ressort qui part `retard` images plus tard. */
@@ -117,44 +147,84 @@ function contour({ g, h, d, b, rh, rb }: Forme) {
     `H${x0 + rb}A${rb} ${rb} 0 0 1 ${x0} ${y1 - rb}V${y0 + rh}A${rh} ${rh} 0 0 1 ${x0 + rh} ${y0}Z`
 }
 
-/** Le bouton devient la fenêtre comme un store, en deux temps qu’on voit l’un après l’autre. D’abord il s’étire le long
- * de l’en-tête, toujours aux couleurs de la page et cerné du violet de son `>_`, et devient la barre ; puis la fenêtre
- * se déroule de cette barre jusqu’en bas, prend la couleur du terminal, et ce qu’elle contient paraît derrière le
+/** Une transformation en cours : ses animations (la première est le trajet), et où en sont sa barre et son store. */
+type Transformation = { animations: Animation[]; etat: () => Elan }
+
+/** Où en sont la barre `a` et le store `d` (de 0, le bouton, à 1, la fenêtre), et leurs vitesses, par seconde. */
+type Elan = { a: number; d: number; va: number; vd: number }
+
+/** Ce que montrent les animations d’une transformation, à l’instant (sauf le trajet, que l’élan reprend) : leurs
+ * valeurs, par nom d’animation. */
+function valeurs(animations: Animation[]) {
+  const etat: Record<string, Record<string, string>> = {}
+  for (const animation of animations) {
+    const effet = animation.effect as KeyframeEffect
+    const style = getComputedStyle(effet.target as Element, effet.pseudoElement) as unknown as Record<string, string>
+    etat[animation.id] = {}
+    for (const image of effet.getKeyframes())
+      for (const propriete of Object.keys(image))
+        if (!["offset", "computedOffset", "easing", "composite", "clipPath", "transform"].includes(propriete)) etat[animation.id][propriete] = style[propriete]
+  }
+  return etat
+}
+
+/** Une animation reprend d’où une autre en était : ses premières images prennent ces valeurs, tant qu’elles tiennent. */
+function reprendre(animation: Animation, depuis: Record<string, string> = {}) {
+  const effet = animation.effect as KeyframeEffect
+  const images = effet.getKeyframes() as Record<string, unknown>[]
+  for (const [propriete, valeur] of Object.entries(depuis)) {
+    const premiere = images.find((image) => propriete in image)?.[propriete]
+    for (const image of images) {
+      if (!(propriete in image)) continue
+      if (image[propriete] !== premiere) break
+      image[propriete] = valeur
+    }
+  }
+  effet.setKeyframes(images as Keyframe[])
+}
+
+/** Le bouton devient la fenêtre comme un store, en deux temps qu’on voit l’un après l’autre. Relâché, il s’allume d’un
+ * coup aux couleurs du terminal : un petit terminal, cerné du violet de son `>_` ; il s’étire le long de l’en-tête et
+ * devient la barre ; puis la fenêtre se déroule de cette barre jusqu’en bas, et ce qu’elle contient paraît derrière le
  * store. Le `>_` glisse dans la barre et descend avec le store jusqu’à l’invite de l’app, où sa `>` devient la ❯. À
- * rebours, la fenêtre s’enroule dans sa barre, qui redevient le bouton. La fenêtre ne bouge pas et ne change pas
- * d’échelle : une découpe la montre peu à peu, et un contour la suit. Rend ses animations : la première est le trajet. */
-function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElement, barre: HTMLElement, invite: Invite, ouvre: boolean) {
-  // tout se mesure avant que rien ne bouge
+ * rebours, la fenêtre s’enroule dans sa barre, qui redevient le bouton ; fermée pendant qu’elle s’ouvre, elle repart
+ * d’où elle en est, sur sa lancée (`reprise`). La fenêtre ne bouge pas et ne change pas d’échelle : une découpe la
+ * montre peu à peu, et un contour la suit. */
+function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElement, barre: HTMLElement, invite: Invite, ouvre: boolean, reprise?: Transformation | null): Transformation {
+  // tout se mesure avant que rien ne bouge, et ce qu’on reprend, avant qu’on l’arrête
   const signe = bouton.firstElementChild as HTMLElement, ecran = barre.nextElementSibling as HTMLElement
   const b = boite(bouton), w = boite(vitre), s = signe.getBoundingClientRect()
   const sousBarre = barre.getBoundingClientRect().bottom
   const rayon = (element: Element) => parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0
   const rBouton = rayon(bouton), rFenetre = rayon(vitre)
-  // les couleurs : celles de la page (le fond, le violet du >_) et celles du terminal (son fond, son bord)
-  const page = getComputedStyle(document.documentElement).getPropertyValue("--fe-bg").trim()
-  const { color: violet } = getComputedStyle(signe)
-  const bord = getComputedStyle(vitre).borderTopColor, fond = getComputedStyle(vitre).getPropertyValue("--fe-bg").trim()
-  // le contour : sur toute la page, par-dessus la fenêtre, de la couleur de son bord
+  // les couleurs du terminal (les jetons sombres) : le bouton les prend dès qu’il se transforme
+  const { borderTopWidth: trait } = getComputedStyle(bouton)
+  const bord = getComputedStyle(vitre).borderTopColor, violet = getComputedStyle(vitre).getPropertyValue("--fe-primary").trim()
+  const depuis: Elan = reprise?.etat() ?? { a: 1, d: 1, va: 0, vd: 0 }
+  const avant = reprise ? valeurs(reprise.animations) : {}
+  for (const animation of reprise?.animations ?? []) animation.cancel()
+  // le contour : sur toute la page, par-dessus la fenêtre
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
   const chemin = document.createElementNS("http://www.w3.org/2000/svg", "path")
   svg.classList.add("contour")
   svg.setAttribute("aria-hidden", "true")
   svg.append(chemin)
   vitre.after(svg)
-  // le >_, à part, par-dessus, à sa taille et dans ses couleurs (dans le terminal, les jetons sont sombres)
+  // le >_, à part, par-dessus, à sa taille, dans le violet du terminal
   const libelle = signe.cloneNode(true) as HTMLElement
   const { font, fontSize, letterSpacing } = getComputedStyle(signe)
   libelle.className = "libelle"
-  libelle.style.cssText = `left:${s.left}px;top:${s.top}px;color:${violet};font:${font};letter-spacing:${letterSpacing}`
+  libelle.style.cssText = `left:${s.left}px;top:${s.top}px;font:${font};letter-spacing:${letterSpacing};color:${violet}`
   cadre.append(libelle)
-  // le temps du trajet, la fenêtre perd son flou (terminal.css)
   cadre.classList.add("transforme")
-  // la barre `a`, puis le store `d`, où ils en sont de 0 (le bouton) à 1 (la fenêtre) : en s’ouvrant, le store part
-  // quand la barre a fait l’essentiel de son chemin (200 ms), pour qu’on la voie formée ; en se fermant, il s’enroule
-  // d’abord, plus vite
+  // en s’ouvrant, le store part quand la barre a fait l’essentiel de son chemin, pour qu’on la voie formée ; en se
+  // fermant, il s’enroule d’abord, plus vite, et la barre se resserre ensuite. Repris, chacun repart de sa lancée : la
+  // barre qui bouge encore n’attend pas le store.
+  const retour = (de: number, vitesse: number, retard: number) =>
+    apres(retard, ressort(0.28, 0, de > 0.01 ? -vitesse / de : 0)).map((x) => Math.min(1, de * (1 - x)))
   const [pa, pd] = ouvre
-    ? [ressort(0.38, 0), apres(12, ressort(0.45, 0))]
-    : [apres(7, ressort(0.28, 0)), ressort(0.28, 0)].map((p) => p.map((x) => 1 - x))
+    ? [apres(3, ressort(0.38, 0)), apres(15, ressort(0.45, 0))]
+    : [retour(depuis.a, depuis.va, Math.abs(depuis.va) > 0.05 ? 0 : Math.round(7 * depuis.d)), retour(depuis.d, depuis.vd, 0)]
   const n = Math.max(pa.length, pd.length)
   const a = (p: number[], i: number) => p[Math.min(Math.max(i, 0), p.length - 1)]
   const mix = (u: number, v: number, p: number) => u + (v - u) * p
@@ -170,54 +240,54 @@ function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElem
     }
   })
   const duree = ((n - 1) * 1000) / 60
-  const options = { duration: duree, easing: "linear", fill: "forwards" } as const
+  const options = (id: string) => ({ id, duration: duree, easing: "linear", fill: "forwards" }) as const
   // la > du bouton, au quart de son >_, glisse dans la barre puis descend jusqu’à la ❯ de l’invite
   const depart = new DOMPoint(s.left + s.width / 4, s.top + s.height / 2)
   const echelle = invite.taille / parseFloat(fontSize)
   const animations = [
     vitre.animate(formes.map((f) => ({
       clipPath: `inset(${f.h - w.y}px ${w.x + w.l - f.d}px ${w.y + w.h - f.b}px ${f.g - w.x}px round ${f.rh}px ${f.rh}px ${f.rb}px ${f.rb}px)`,
-    })), options),
+    })), options("trajet")),
     libelle.animate(Array.from({ length: n }, (_, i) => {
       const x = (invite.x - depart.x) * a(pa, i), y = (invite.y - depart.y) * a(pd, i)
       return { transform: `translate(${x}px, ${y}px) scale(${1 + (echelle - 1) * a(pd, i)})` }
-    }), options),
-    // la fenêtre paraît dans le bouton ; la vraie ❯ prend le relais du >_
-    vitre.animate(ouvre ? fondu(0, 1, 0, 0.1) : fondu(1, 0, 0.9, 1), options),
-    libelle.animate(ouvre ? fondu(1, 0, 0.85, 1) : fondu(0, 1, 0, 0.15), options),
-    // la couleur du terminal part du bouton et coule le long de la barre, juste derrière son bord : sur la page claire,
-    // elle la recouvre comme une encre, sans passer par le gris d’un fondu ; le store descend déjà sombre
-    vitre.animate(Array.from({ length: n }, (_, i) => {
-      const front = mix(b.x + b.l, w.x, a(pa, ouvre ? i - 4 : i + 4))
-      return {
-        backgroundColor: fond,
-        backgroundImage: `linear-gradient(to right, ${page} calc(100% - 32px), transparent)`,
-        backgroundRepeat: "no-repeat",
-        backgroundSize: `${Math.max(0, front - w.x)}px 100%`,
-      }
-    }), options),
-    chemin.animate(ouvre ? passe("stroke", violet, bord, 0.45, 0.9) : passe("stroke", bord, violet, 0.1, 0.45), options),
+    }), options("glisse")),
+    // la vraie ❯ prend le relais du >_
+    libelle.animate(ouvre ? fondu(1, 0, 0.85, 1) : fondu(0, 1, 0, 0.15), options("libelle")),
+    // son bord, violet le temps qu’il dessine la barre, prend celui de la fenêtre pendant que le store descend
+    chemin.animate(ouvre
+      ? [{ stroke: violet, strokeWidth: trait }, { stroke: violet, strokeWidth: trait, offset: 0.45 }, { stroke: bord, strokeWidth: "1px", offset: 0.9 }, { stroke: bord, strokeWidth: "1px" }]
+      : [{ stroke: bord, strokeWidth: "1px" }, { stroke: violet, strokeWidth: trait, offset: 0.45 }, { stroke: violet, strokeWidth: trait }], options("bord")),
     // ce que la barre porte (pastilles, titre) paraît quand elle est formée ; ce que le terminal écrit, derrière le store
-    barre.animate(ouvre ? fondu(0, 1, 0.25, 0.45) : fondu(1, 0, 0.5, 0.75), options),
-    ecran.animate(ouvre ? fondu(0, 1, 0.35, 0.75) : fondu(1, 0, 0, 0.3), options),
+    barre.animate(ouvre ? fondu(0, 1, 0.25, 0.45) : fondu(1, 0, 0.5, 0.75), options("barre")),
+    ecran.animate(ouvre ? fondu(0, 1, 0.35, 0.75) : fondu(1, 0, 0, 0.3), options("ecran")),
   ]
+  for (const animation of animations) reprendre(animation, avant[animation.id])
   const [trajet] = animations
-  // le contour suit la découpe, image par image, et la suit à rebours si elle s’y remet
+  const image = () => ((Number(trajet.currentTime) || 0) / duree) * (n - 1)
+  // le contour suit la découpe, image par image
   const suivre = () => {
     if (!svg.isConnected) return
-    chemin.setAttribute("d", contour(formes[Math.round(((Number(trajet.currentTime) || 0) / duree) * (n - 1))] ?? formes[n - 1]))
+    chemin.setAttribute("d", contour(formes[Math.round(image())] ?? formes[n - 1]))
     requestAnimationFrame(suivre)
   }
   suivre()
-  const fini = () => {
+  // arrêtée pour être reprise, elle laisse la place ; finie, la fenêtre reprend son état à elle
+  const range = () => {
     svg.remove()
     libelle.remove()
-    cadre.classList.remove("transforme")
-    // ouverte, elle reprend son état à elle
-    if (ouvre) for (const animation of animations) animation.cancel()
   }
-  trajet.finished.then(fini, fini)
-  return animations
+  trajet.finished.then(() => {
+    range()
+    cadre.classList.remove("transforme")
+    if (ouvre) for (const animation of animations) animation.cancel()
+  }, range)
+  const etat = (): Elan => {
+    const i = Math.round(image())
+    const vitesse = (p: number[]) => ((a(p, i + 1) - a(p, i - 1)) / 2) * 60
+    return { a: a(pa, i), d: a(pd, i), va: vitesse(pa), vd: vitesse(pd) }
+  }
+  return { animations, etat }
 }
 
 /** Ouvre le terminal, depuis `bouton` s’il y en a un : le bouton devient la fenêtre, et la redevient à la fermeture ;
@@ -246,7 +316,7 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
   pret = null
   const ouvert = new WTerm(surface, {
     core,
-    // le DOM, pas WebGL : son fond suit --term-bg, transparent, et laisse voir le verre (terminal.css)
+    // le DOM, pas WebGL : son fond suit --term-bg, transparent, et laisse voir le fond de la fenêtre (terminal.css)
     renderer: "dom",
     onData: (data: string) => worker?.postMessage({ type: "data", data }),
     onResize: (columns: number, rows: number) => worker?.postMessage({ type: "resize", columns, rows }),
@@ -255,8 +325,8 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
   term = ouvert
   enCours = false
 
-  // la transformation en cours, s’il y en a une : une fermeture pendant l’ouverture la rejoue à rebours, d’où elle en est
-  let ouverture: Animation[] | null = null
+  // la transformation en cours, s’il y en a une : une fermeture pendant l’ouverture la reprend d’où elle en est
+  let ouverture: Transformation | null = null
 
   let ferme = false
   /** Referme le terminal : la fenêtre redevient le bouton, sauf `instant` (Échap, exit). */
@@ -281,11 +351,11 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
     if (instant) return fin()
     if (morphe) {
       cadre.classList.add("instant")
-      const trajet = ouverture?.[0].playState === "running" ? ouverture : transformation(bouton as HTMLElement, cadre, vitre, barre, invite(surface), false)
-      if (trajet === ouverture) for (const animation of trajet) animation.reverse()
+      const reprise = ["running", "paused"].includes(ouverture?.animations[0].playState ?? "") ? ouverture : null
+      const { animations: [trajet] } = transformation(bouton as HTMLElement, cadre, vitre, barre, invite(surface), false, reprise)
       // le bouton revient dessous : la barre s’y resserre, et s’efface sur lui
       bouton?.style.removeProperty("visibility")
-      await trajet[0].finished
+      await trajet.finished
       return fin()
     }
     // sans bouton, ou en mouvement réduit : un fondu (terminal.css)
