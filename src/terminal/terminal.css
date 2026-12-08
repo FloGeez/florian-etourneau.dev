@@ -12,11 +12,13 @@
   --fe-primary: var(--fe-dark-primary);
   --fe-primary-soft: var(--fe-dark-primary-soft);
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
-  --barre: 40px;
+  /* la barre a la hauteur du bouton qui l’ouvre (global.css, .bouton-carre), bord du haut de la fenêtre compris, et sa
+     place : centrée dans l’en-tête (--entete). Le bouton s’étire en elle sans monter ni descendre. */
+  --bouton: 44px;
+  --barre: calc(var(--bouton) - 1px);
   position: fixed; inset: 0; z-index: 1000; height: 100dvh;
   display: grid; place-items: center;
-  /* en haut, le trait sous la barre tombe sur celui de l’en-tête du site (global.css, --entete) */
-  padding: calc(env(safe-area-inset-top, 0px) + var(--entete) - var(--barre)) clamp(12px, 3vw, 48px) clamp(12px, 3.2vh, 40px);
+  padding: calc(env(safe-area-inset-top, 0px) + (var(--entete) - var(--bouton)) / 2) clamp(12px, 3vw, 48px) clamp(12px, 3.2vh, 40px);
 }
 /* son fond : des nuées, des dégradés inclinés (ouvrir.ts), sur un grain fin ; peintes une fois, sur
    une couche à elles, la découpe du trajet ne les repeint pas */
