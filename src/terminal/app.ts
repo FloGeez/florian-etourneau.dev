@@ -404,10 +404,14 @@ function prompt(frame: Frame, columns: number, rows: number, narrow: boolean) {
   text(frame, 3, y, path, style(VIOLET))
   text(frame, 4 + widthOf(path), y, "❯", style(PRIMARY, GLASS, true))
   const x = 6 + widthOf(path)
-  // the keys, on the right of the box, while there is room for them
-  const keys = offered.length ? "↑↓ choisir · tab compléter · ⏎ lancer" : `tab commandes · ↑↓ ${tab === "projects" ? "projets" : "historique"}`
-  const room = columns - 4 - x
-  const showKeys = !narrow && room - widthOf(keys) - 2 > widthOf(typed) + 24
+  // the keys, on the right of the box: the longest that leaves room to type. Tab is said by the empty prompt itself.
+  const room = columns - 4 - x - widthOf(typed) - 20
+  const keys =
+    (offered.length
+      ? ["↑↓ choisir · tab compléter · ⏎ lancer", "tab compléter · ⏎ lancer", "tab compléter"]
+      : [`↑↓ ${tab === "projects" ? "projets" : "historique"}`]
+    ).find((keys) => widthOf(keys) + 2 <= room) ?? ""
+  const showKeys = keys !== ""
   if (showKeys) text(frame, columns - 4 - widthOf(keys), y, keys, style(PALE))
   Input.Root(
     frame,
@@ -415,7 +419,8 @@ function prompt(frame: Frame, columns: number, rows: number, narrow: boolean) {
       id: "commande",
       label: "Commande",
       value: typed,
-      placeholder: "tape une commande",
+      // none while the menu is open: its choice shows in grey in its place
+      placeholder: offered.length ? "" : "tape une commande ou tab",
       autoFocus: true,
       // out of Tab's order: Tab completes the command
       tabIndex: -1,

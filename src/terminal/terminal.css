@@ -29,9 +29,15 @@
   /* fermée : la taille du bouton, à sa place ; sans bouton, un point en haut à droite */
   clip-path: inset(var(--depuis, 20px 20px calc(100% - 21px) calc(100% - 21px)) round 10px);
   opacity: 0;
+  /* elle rentre plus vite qu’elle ne sort : on la quitte, on n’attend plus rien d’elle */
+  transition: clip-path var(--fe-duration-short) var(--fe-ease-out), opacity var(--fe-duration-flash) var(--fe-ease-out);
+}
+.terminal.ouvert .fenetre {
+  clip-path: inset(0 round 12px); opacity: 1;
   transition: clip-path var(--fe-duration-medium) var(--fe-ease-out), opacity var(--fe-duration-short) var(--fe-ease-out);
 }
-.terminal.ouvert .fenetre { clip-path: inset(0 round 12px); opacity: 1; }
+/* ouverte ou fermée au clavier : d’un coup */
+.terminal.instant .fenetre { transition: none; }
 :root[data-theme="light"] .fenetre { --verre-part: 95%; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .fenetre { --verre-part: 95%; } }
 /* la barre : trois pastilles, et qui au milieu ; où l’on est, l’invite le dit */
@@ -40,11 +46,11 @@
   height: var(--barre); padding: 0 14px;
   border-bottom: 1px solid var(--fe-border);
   font: 500 13px/1 var(--mono); color: var(--fe-text-muted);
-  white-space: nowrap; user-select: none;
+  white-space: nowrap; user-select: none; -webkit-user-select: none;
 }
 .barre .titre { overflow: hidden; text-overflow: ellipsis; }
-/* les pastilles, aux couleurs de la marque : discrètes, elles s’allument au survol ; la première ferme, et le dit d’une
-   croix */
+/* les pastilles, aux couleurs de la marque : discrètes, elles s’allument au survol de la souris ; la première ferme, et
+   le dit d’une croix. Au doigt, sans survol, elle reste allumée, croix comprise. */
 .pastilles { display: flex; gap: 8px; }
 .pastilles > * {
   display: grid; place-items: center; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%;
@@ -53,13 +59,22 @@
 .pastilles > :nth-child(1) { background: none; }
 .pastilles > :nth-child(2) { background: var(--fe-dark-logo-wing-far); }
 .pastilles > :nth-child(3) { background: var(--fe-primary); }
-.pastilles:hover > *, .fermer:focus-visible { opacity: 1; }
-.fermer { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.fermer:focus-visible { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .pastilles:hover > * { opacity: 1; } }
+@media (hover: none), (pointer: coarse) { .fermer, .fermer path { opacity: 1; } }
+.fermer {
+  position: relative; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--fe-duration-short) var(--fe-ease-out), transform var(--fe-duration-flash) var(--fe-ease-out);
+}
+/* 12 px se voient, mais se visent mal : la zone qu’on touche déborde du rond, jusqu’à 32 px */
+.fermer::after { content: ""; position: absolute; inset: -10px; }
 .fermer svg { display: block; width: 12px; height: 12px; }
 .fermer circle { fill: var(--fe-dark-accent); }
 .fermer path { fill: none; stroke: var(--fe-bg); stroke-width: 1.4; stroke-linecap: round; opacity: 0; transition: opacity var(--fe-duration-short); }
-.pastilles:hover .fermer path, .fermer:focus-visible path { opacity: 1; }
-.fermer:active { transform: scale(.9); }
+.fermer:focus-visible path { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .pastilles:hover .fermer path { opacity: 1; } }
+/* plus marqué qu’un bouton : sur 12 px, .97 ne se verrait pas */
+.fermer:active { transform: scale(.85); }
 .fermer:focus-visible { outline: 2px solid var(--fe-primary); outline-offset: 2px; }
 .ecran { position: relative; flex: 1; min-height: 0; }
 /* une flèche, et une main sur ce qui se clique (l’app le dit, app.ts) : ce n’est pas du texte à sélectionner */
@@ -84,8 +99,6 @@
   .fenetre { border: 0; border-radius: 0; box-shadow: none; }
   .terminal.ouvert .fenetre { clip-path: inset(0); }
   .barre { height: calc(var(--barre) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
-  /* au doigt, pas de survol : la pastille qui ferme s’allume, et montre sa croix */
-  .fermer, .fermer path { opacity: 1; }
   .terminal .wterm { padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); --term-font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
