@@ -9,7 +9,7 @@ import { type Frame, Input, type Key, matchesShortcut, paint, type Rect, setCell
 import { answer, card, FOLDERS, type Ink, type Line, parcours, pathOf, PROJECTS, type Suggestion, suggestions, TABS, type Tab } from "./contenu.ts"
 import { play, playing, steer, stop, tick, total } from "./falcon.ts"
 import { type Logo, logo } from "./logo.ts"
-import { animate, fly, form, setCount, shape, size, write, writing } from "./nuee.ts"
+import { animate, atCell, atDot, fly, form, land, landed, PX, setCount, shape, size, write, writing } from "./nuee.ts"
 
 export { calm, useFont } from "./nuee.ts"
 
@@ -38,7 +38,10 @@ const WELCOME: Line[] = [
 // The company names the site spells out.
 const NAMES: Record<string, string> = { OBS: "Orange Business Services" }
 
-const style = (fg: string, bg = NIGHT, bold = false) => ({ fg, bg, bold })
+// The window's glass: a cell on it keeps the terminal's default background, which lets the page show through, blurred
+// (terminal.css). The night stays a colour of ink, on the lilac of a chosen tab.
+const GLASS = "default"
+const style = (fg: string, bg: string = GLASS, bold = false) => ({ fg, bg, bold })
 
 // What the app shows: the tab, the chosen project, what is typed and what was said, the history.
 let tab: Tab = "home"
@@ -70,6 +73,15 @@ export function onOpen(handler: (url: string) => void) {
   open = handler
 }
 
+// Where one is, as the window's title last heard it.
+let titled = ""
+let title = (_path: string) => {}
+
+/** Told where one is, for the window's title, each time it changes. */
+export function onTitle(handler: (path: string) => void) {
+  title = handler
+}
+
 /** Told when the pointer comes onto something to click, and when it leaves it. */
 export function onPoint(handler: (hand: boolean) => void) {
   point = handler
@@ -95,10 +107,10 @@ function show(next: Tab) {
     stop()
     fly()
   }
-  // the projects' flock draws the chosen one; elsewhere, it flies
-  if (tab === "projects" && next !== "projects") fly()
+  // the projects' flock draws the chosen one, the career's perches on its lines; elsewhere, it flies
+  if ((tab === "projects" || tab === "career") && next !== tab) fly()
   // the flock's tab never opens empty: it greets, and says how to make it write
-  else if (next === "flock" && tab !== "flock" && !writing()) {
+  if (next === "flock" && tab !== "flock" && !writing()) {
     write("bonjour")
     said = [[["Fais-leur écrire ce que tu veux : write <mot>. Et fly pour les faire repartir, ou ./falcon pour jouer.", "muted"]]]
   }
@@ -126,7 +138,7 @@ function run(line: string) {
 }
 
 /** The flock in `rect`, as many birds as the room asks for, or as `flock <n>` said; or the game, while it lasts. */
-function flock(frame: Frame, rect: Rect) {
+function flock(frame: Frame, rect: Rect, count?: number) {
   if (rect.columns < 8 || rect.rows < 3) return
   if (playing()) {
     const end = tick(frame, rect)
@@ -138,28 +150,21 @@ function flock(frame: Frame, rect: Rect) {
     }
     return
   }
-  const wanted = asked ?? Math.max(80, Math.min(1100, Math.round(rect.columns * rect.rows * 0.35)))
+  const wanted = count ?? asked ?? Math.max(80, Math.min(1100, Math.round(rect.columns * rect.rows * 0.35)))
   if (wanted !== size()) setCount(wanted)
   animate(frame, rect)
 }
 
 /** The tabs, on the top row; the close button at its right. */
 function bar(frame: Frame, columns: number, narrow: boolean) {
-  paint(frame, { x: 0, y: 0, columns, rows: 1 }, { bg: BAR })
+  paint(frame, { x: 0, y: 0, columns, rows: 1 }, { bg: GLASS })
+  // the tabs only: the window says who and where, and closes
   let x = 1
-  if (!narrow) {
-    text(frame, x, 0, "florian", style(PRIMARY, BAR, true))
-    text(frame, x + 7, 0, "@", style(MUTED, BAR))
-    text(frame, x + 8, 0, "etourneau", style(PRIMARY, BAR, true))
-    x += 19
-  }
   TABS.forEach((name, i) => {
     const label = narrow ? ` ${name} ` : ` ${i + 1} ${name} `
-    const look = name === tab ? style(NIGHT, PRIMARY, true) : style(MUTED, BAR)
+    const look = name === tab ? style(NIGHT, PRIMARY, true) : style(MUTED)
     x = link(frame, x, 0, label, look, () => show(name)) + 1
   })
-  if (!narrow) text(frame, columns - 11, 0, "échap", style(PALE, BAR))
-  link(frame, columns - 4, 0, " ✕ ", style(MUTED, BAR), () => process.exit(0))
 }
 
 function home(frame: Frame, body: Rect, narrow: boolean, wide: boolean) {
@@ -171,14 +176,14 @@ function home(frame: Frame, body: Rect, narrow: boolean, wide: boolean) {
   const bird = logos.get(rows) ?? logos.set(rows, logo(rows)).get(rows)!
   for (let k = 0; k < bird.chars.length; k++) {
     const char = bird.chars[k] as number
-    if (char) setCell(frame.cells, left + (k % bird.columns), top + Math.floor(k / bird.columns), char, frame.styles.colors(bird.colors[k] as number, 0x0d0912))
+    if (char) setCell(frame.cells, left + (k % bird.columns), top + Math.floor(k / bird.columns), char, frame.styles.colors(bird.colors[k] as number, -1))
   }
   // the card: beside the bird, or under it on a phone
   const x = narrow ? left : left + bird.columns + (large ? 5 : 3)
   let y = narrow ? top + bird.rows + 1 : top + (large ? 1 : 0)
-  text(frame, x, y, "florian", style(PRIMARY, NIGHT, true))
+  text(frame, x, y, "florian", style(PRIMARY, GLASS, true))
   text(frame, x + 7, y, "@", style(MUTED))
-  text(frame, x + 8, y, "etourneau", style(PRIMARY, NIGHT, true))
+  text(frame, x + 8, y, "etourneau", style(PRIMARY, GLASS, true))
   text(frame, x, ++y, "─".repeat(17), style(LINE))
   let right = x + 17
   for (const [key, value, note] of card(size())) {
@@ -210,8 +215,8 @@ function projects(frame: Frame, body: Rect, narrow: boolean) {
     const y = body.y + i
     const on = i === chosen
     if (on) paint(frame, { x: body.x, y, columns: narrow ? body.columns : 24, rows: 1 }, { bg: BAR })
-    text(frame, body.x, y, on ? "▸ " : "  ", style(PRIMARY, on ? BAR : NIGHT, true))
-    link(frame, body.x + 2, y, truncate(project.title, 21), style(on ? TEXT : MUTED, on ? BAR : NIGHT, on), () => {
+    text(frame, body.x, y, on ? "▸ " : "  ", style(PRIMARY, on ? BAR : GLASS, true))
+    link(frame, body.x + 2, y, truncate(project.title, 21), style(on ? TEXT : MUTED, on ? BAR : GLASS, on), () => {
       chosen = i
     })
   })
@@ -221,7 +226,7 @@ function projects(frame: Frame, body: Rect, narrow: boolean) {
   const width = body.x + body.columns - x
   if (narrow) text(frame, body.x, y++, "─".repeat(body.columns), style(LINE))
   const project = PROJECTS[chosen] as (typeof PROJECTS)[number]
-  text(frame, x, y, project.title, style(TEXT, NIGHT, true))
+  text(frame, x, y, project.title, style(TEXT, GLASS, true))
   for (const line of wrap(project.kind, width)) text(frame, x, ++y, line, style(VIOLET))
   y++
   for (const line of wrap(project.text, width)) text(frame, x, ++y, line, style(MUTED))
@@ -246,7 +251,7 @@ function pane(frame: Frame, rect: Rect, title: string, lit: boolean, note = ""):
   const inner = rect.columns - 2
   const bottom = rect.y + rect.rows - 1
   text(frame, rect.x, rect.y, `╭${"─".repeat(inner)}╮`, edge)
-  text(frame, rect.x + 2, rect.y, ` ${title} `, style(lit ? PRIMARY : MUTED, NIGHT, true))
+  text(frame, rect.x + 2, rect.y, ` ${title} `, style(lit ? PRIMARY : MUTED, GLASS, true))
   for (let y = rect.y + 1; y < bottom; y++) {
     text(frame, rect.x, y, "│", edge)
     text(frame, rect.x + rect.columns - 1, y, "│", edge)
@@ -265,7 +270,7 @@ function projectPanes(frame: Frame, area: Rect) {
     const y = list.y + 1 + i * 3
     if (y + 1 >= list.y + list.rows) return
     const on = i === chosen
-    const bg = on ? BAR : NIGHT
+    const bg = on ? BAR : GLASS
     if (on) {
       paint(frame, { x: list.x - 1, y, columns: list.columns + 2, rows: 2 }, { bg })
       text(frame, list.x - 1, y, "▌", style(PRIMARY, bg))
@@ -288,7 +293,7 @@ function projectPanes(frame: Frame, area: Rect) {
   const beside = preview.columns >= 100 && fits(preview.columns - 58, preview.rows) > fits(preview.columns, preview.rows - 12)
   const measure = beside ? 54 : Math.min(preview.columns - 2, 88)
   let y = preview.y + 1
-  text(frame, preview.x + 1, y, project.title, style(TEXT, NIGHT, true))
+  text(frame, preview.x + 1, y, project.title, style(TEXT, GLASS, true))
   for (const line of wrap(project.kind, measure)) text(frame, preview.x + 1, ++y, line, style(VIOLET))
   y++
   for (const line of wrap(project.text, measure)) if (++y < preview.y + preview.rows) text(frame, preview.x + 1, y, line, style(MUTED))
@@ -308,66 +313,79 @@ function projectPanes(frame: Frame, area: Rect) {
   })
 }
 
-/** The career as a tree, as `tree` shows a folder: each company, its role, its missions under it; the periods in a
- * column, as a listing has its dates. In the middle of its room, and airier when the room is tall. */
-function career(frame: Frame, body: Rect) {
-  type Row = [string, string][]
-  const entries: { name: Row; periode: string; poste: Row; years: number }[] = []
-  parcours.forEach((job, i) => {
-    const last = i === parcours.length - 1
+// A line of the career: its pieces of text, each in its colour ("bold" for the names).
+type Pieces = [string, string][]
+interface Entry {
+  name: Pieces
+  periode: string
+  poste: Pieces
+  /** How long it lasted, for the birds that perch on it. */
+  years: number
+}
+
+/** The career as `tree` shows a folder: each company, its role, its missions under it, and the thread between. */
+function careerEntries(): Entry[] {
+  return parcours.flatMap((job, i) => {
+    const missions = job.missions ?? []
     // the company that sent its missions lasted as long as they did, as on the site
-    const years = job.annees ?? (job.missions ?? []).reduce((sum, m) => sum + m.annees, 0)
-    entries.push({ name: [[i ? "○ " : "● ", i ? PALE : PRIMARY], [NAMES[job.boite] ?? job.boite, "bold"]], periode: job.periode, poste: [["│ ", LINE], [job.poste, MUTED]], years })
-    job.missions?.forEach((mission, j) => {
-      const end = j === (job.missions?.length ?? 0) - 1
-      entries.push({ name: [["│  " + (end ? "└ " : "├ "), LINE], [mission.boite, "bold"]], periode: mission.periode, poste: [["│  " + (end ? "  " : "│ "), LINE], [mission.poste, MUTED]], years: mission.annees })
-    })
-    if (!last) entries.push({ name: [["│", LINE]], periode: "", poste: [], years: 0 })
+    const years = job.annees ?? missions.reduce((sum, m) => sum + m.annees, 0)
+    return [
+      { name: [[i ? "○ " : "● ", i ? PALE : PRIMARY], [NAMES[job.boite] ?? job.boite, "bold"]], periode: job.periode, poste: [["│ ", LINE], [job.poste, MUTED]], years },
+      ...missions.map((m, j): Entry => {
+        const end = j === missions.length - 1
+        return { name: [["│  " + (end ? "└ " : "├ "), LINE], [m.boite, "bold"]], periode: m.periode, poste: [["│  " + (end ? "  " : "│ "), LINE], [m.poste, MUTED]], years: m.annees }
+      }),
+      ...(i < parcours.length - 1 ? [{ name: [["│", LINE]], periode: "", poste: [], years: 0 } as Entry] : []),
+    ]
   })
-  // as on the site, birds perch on each line, one for two months: two to a cell, on its bottom row of dots
-  const perched = (years: number) => {
-    const n = Math.round(years * 6)
-    return "⣀".repeat(Math.floor(n / 2)) + (n % 2 ? "⡀" : "")
-  }
-  const periods = Math.max(...entries.map((e) => widthOf(e.periode))) + 3
-  const width = (row: Row) => row.reduce((w, [words]) => w + widthOf(words), 0)
+}
+
+/** The career's tree in the middle of its room, airier when the room is tall, the periods in a column as a listing
+ * has its dates. As on the site, the flock perches on each line, a bird for two months, two to a cell on its bottom
+ * row of dots; the spare birds circle in the margin, or over the tree when there is none. */
+function career(frame: Frame, body: Rect) {
+  const entries = careerEntries()
+  const birds = (years: number) => Math.round(years * 6)
+  const width = (pieces: Pieces) => pieces.reduce((w, [words]) => w + widthOf(words), 0)
   const names = Math.max(...entries.map((e) => width(e.name))) + 4
-  const block = Math.min(body.columns, Math.max(...entries.map((e) => Math.max(names + periods + widthOf(perched(e.years)), width(e.poste)))))
+  const periods = names + Math.max(...entries.map((e) => widthOf(e.periode))) + 3
+  const block = Math.min(body.columns, Math.max(...entries.map((e) => Math.max(periods + Math.ceil(birds(e.years) / 2), width(e.poste)))))
   // a row between the entries when the room has it, on top of the role under each
   const lines = entries.reduce((n, e) => n + (e.poste.length ? 2 : 1), 0)
   const air = body.rows >= lines + entries.length + 2
   const height = lines + (air ? entries.filter((e) => e.poste.length).length - 1 : 0) + 2
   const x0 = body.x + Math.max(0, Math.floor((body.columns - block) / 2))
-  let y = body.y + Math.max(0, Math.floor((body.rows - height) / 2.4))
-  const draw = (row: Row, x: number, room: number) => {
-    for (const [words, colour] of row) {
-      if (room <= 0 || y >= body.y + body.rows) return
-      const shown = truncate(words, room)
-      text(frame, x, y, shown, colour === "bold" ? style(TEXT, NIGHT, true) : style(colour))
-      x += widthOf(shown)
-      room -= widthOf(shown)
-    }
+  const top = body.y + Math.max(0, Math.floor((body.rows - height) / 2.4))
+  // the text is drawn after the flock, so that a bird flying by never hides a letter
+  const later: (() => void)[] = []
+  const put = (x: number, y: number, words: string, look: ReturnType<typeof style>) => {
+    if (y < body.y + body.rows) later.push(() => text(frame, x, y, truncate(words, x0 + block - x), look))
   }
+  const pieces = (row: Pieces, y: number) =>
+    row.reduce((x, [words, colour]) => (put(x, y, words, colour === "bold" ? style(TEXT, GLASS, true) : style(colour)), x + widthOf(words)), x0)
+  const places: [number, number][] = []
+  let y = top
   entries.forEach((e, k) => {
-    draw(e.name, x0, block)
-    if (e.periode) text(frame, x0 + names, y, truncate(e.periode, Math.max(0, block - names)), style(VIOLET))
-    if (e.years) text(frame, x0 + names + periods, y, truncate(perched(e.years), Math.max(0, block - names - periods)), style(k === 0 ? PRIMARY : VIOLET))
-    if (!e.poste.length) return void y++
+    pieces(e.name, y)
+    put(x0 + names, y, e.periode, style(VIOLET))
+    const room = 2 * Math.max(0, block - periods)
+    for (let i = 0; i < Math.min(room, birds(e.years)); i++) places.push(atDot((x0 + periods - body.x) * 2 + i, (y - body.y) * 4 + 3))
     y++
-    draw(e.poste, x0, block)
-    y++
-    // the air: the tree's line goes on through it
-    const next = entries[k + 1]
-    if (air && next?.poste.length) {
-      const thread = e.poste[0]![0].replace(/[^│ ]/g, " ").trimEnd()
-      if (thread) text(frame, x0, y, thread, style(LINE))
-      y++
-    }
+    if (!e.poste.length) return
+    pieces(e.poste, y++)
+    // the air: the tree's thread goes on through it
+    if (air && entries[k + 1]?.poste.length) put(x0, y++, e.poste[0]![0].replace(/[^│ ]/g, " ").trimEnd(), style(LINE))
   })
-  // the key, under the tree
   const key = "⡀ un oiseau posé, deux mois"
-  const kx = Math.max(x0, Math.min(x0 + names + periods, body.x + body.columns - widthOf(key)))
-  if (++y < body.y + body.rows) text(frame, kx, y, truncate(key, body.x + body.columns - kx), style(PALE))
+  put(Math.max(x0, Math.min(x0 + periods, x0 + block - widthOf(key))), y + 1, key, style(PALE))
+  const margin = body.x + body.columns - (x0 + block)
+  const beside = margin >= 16
+  const [sx, sy] = beside ? atCell(x0 + block + margin / 2 - body.x, top - body.y + 3) : atCell(x0 + block / 2 - body.x, Math.max(2, top - body.y - 2))
+  const spare = { x: sx, y: sy, rx: (beside ? margin * 0.5 : block * 0.6) * PX, ry: (beside ? 12 : 6) * PX }
+  flock(frame, body, places.length + 40)
+  const where = `${body.columns}×${body.rows} ${x0},${top}`
+  if (landed() !== where) land(where, places, spare)
+  for (const draw of later) draw()
 }
 
 /** Puts `value` in the prompt, as if it had been typed. */
@@ -393,7 +411,7 @@ function prompt(frame: Frame, columns: number, rows: number, narrow: boolean) {
   // where one is, as a shell shows its folder
   const path = pathOf(tab)
   text(frame, 3, y, path, style(VIOLET))
-  text(frame, 4 + widthOf(path), y, "❯", style(PRIMARY, NIGHT, true))
+  text(frame, 4 + widthOf(path), y, "❯", style(PRIMARY, GLASS, true))
   const x = 6 + widthOf(path)
   // the keys, on the right of the box, while there is room for them
   const keys = offered.length ? "↑↓ choisir · tab compléter · ⏎ lancer" : `tab commandes · ↑↓ ${tab === "projects" ? "projets" : "historique"}`
@@ -497,7 +515,7 @@ function printed(frame: Frame, top: number, columns: number) {
   const shown = rows.length > room ? [...rows.slice(0, room - 1), [[`… ${rows.length - room + 1} lignes de plus`, "pale"]] as Line] : rows
   const y0 = top - shown.length
   if (shown.length > 2) {
-    paint(frame, { x: 0, y: y0 - 1, columns, rows: shown.length + 1 }, { bg: NIGHT })
+    paint(frame, { x: 0, y: y0 - 1, columns, rows: shown.length + 1 }, { bg: GLASS })
     text(frame, 2, y0 - 1, "─".repeat(width), style(LINE))
   }
   shown.forEach((line, i) => {
@@ -511,8 +529,8 @@ function printed(frame: Frame, top: number, columns: number) {
       if (act && shownPiece.trim()) {
         const lead = shownPiece.length - shownPiece.trimStart().length
         const label = shownPiece.trim()
-        link(frame, x + lead, y0 + i, label, style(fg, NIGHT, bold), act)
-      } else text(frame, x, y0 + i, shownPiece, style(fg, NIGHT, bold))
+        link(frame, x + lead, y0 + i, label, style(fg, GLASS, bold), act)
+      } else text(frame, x, y0 + i, shownPiece, style(fg, GLASS, bold))
       x += widthOf(shownPiece)
     }
   })
@@ -542,24 +560,25 @@ function menu(frame: Frame, x: number, bottom: number, columns: number) {
 
 /** The bottom row, as tmux keeps one: the commands one would try first on the left, the flock and the time on the right. */
 function status(frame: Frame, columns: number, y: number, narrow: boolean) {
-  paint(frame, { x: 0, y, columns, rows: 1 }, { bg: BAR })
+  paint(frame, { x: 0, y, columns, rows: 1 }, { bg: GLASS })
   let x = 1
   for (const name of narrow ? ["projects", "career", "flock", "help"] : ["projects", "career", "flock", "about", "contact", "help"]) {
-    x = link(frame, x, y, ` ${name} `, style(MUTED, BAR), () => run(name)) + 1
+    x = link(frame, x, y, ` ${name} `, style(MUTED), () => run(name)) + 1
   }
   if (narrow) return
   const now = new Date()
   const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
   const right = ` ${size()} étourneaux · ${frame.fps} fps │ ${time} `
   const at = columns - widthOf(right) - 1
-  if (at > x + 2) text(frame, at, y, right, style(MUTED, BAR))
+  if (at > x + 2) text(frame, at, y, right, style(MUTED))
 }
 
 export function view(frame: Frame) {
   const { columns, rows } = frame.rect
   const narrow = columns < NARROW
   zones = []
-  paint(frame, frame.rect, { bg: NIGHT })
+  if (pathOf(tab) !== titled) title((titled = pathOf(tab)))
+  paint(frame, frame.rect, { bg: GLASS })
   bar(frame, columns, narrow)
   const wide = columns >= WIDE
   // under the bar and over the said lines, the box and the status line

@@ -1,7 +1,7 @@
-/* Ouvre le terminal : tout l’écran, où le moteur de Ghostty en wasm
- * (@wterm/ghostty) peint ce qu’écrit l’app tui, qui tourne dans un worker (worker.ts). Chargé à la demande : rien de
- * tout ça ne pèse sur la page tant qu’on ne l’a pas ouvert. Échap, ✕ ou exit le referme, et le focus revient où il
- * était ; derrière, la page ne défile plus. */
+/* Ouvre le terminal : une fenêtre sur la page floutée, où le moteur de Ghostty en wasm (@wterm/ghostty) peint ce
+ * qu’écrit l’app tui, qui tourne dans un worker (worker.ts). Chargé à la demande : rien de tout ça ne pèse sur la page
+ * tant qu’on ne l’a pas ouvert. La première pastille de sa barre, Échap ou exit le referme, et le focus revient où il était ;
+ * derrière, la page ne défile plus. */
 import { WTerm } from "@wterm/dom"
 import { GhosttyCore } from "@wterm/ghostty"
 import "@wterm/dom/css"
@@ -11,6 +11,37 @@ let term: WTerm | null = null
 // pendant qu'il s'ouvre : un second Ctrl K n'en ouvre pas un autre
 let enCours = false
 
+/** Un élément, sa classe, ce qu’il contient. */
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, classe: string, ...contenu: (Node | string)[]) {
+  const element = document.createElement(tag)
+  element.className = classe
+  element.append(...contenu)
+  return element
+}
+
+// la pastille qui ferme : son rond et sa croix dans un même dessin, pour qu’ils restent concentriques à toute échelle
+const CROIX = '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6"/><path d="M4 4 L8 8 M8 4 L4 8"/></svg>'
+
+/** La fenêtre, en verre : sa barre (les pastilles, dont la première ferme ; qui et où) et son écran, où wterm se pose
+ * dans un élément à lui (il y met sa classe). */
+function fenetre() {
+  const chemin = el("span", "chemin", "~")
+  const fermer = el("button", "fermer")
+  fermer.type = "button"
+  fermer.ariaLabel = "Fermer le terminal"
+  fermer.title = "Fermer (Échap)"
+  fermer.innerHTML = CROIX
+  const pastilles = el("div", "pastilles", fermer, el("span", ""), el("span", ""))
+  const barre = el("div", "barre verre", pastilles, el("span", "titre", "florian@etourneau ", chemin))
+  const surface = el("div", "")
+  const vitre = el("div", "fenetre verre", barre, el("div", "ecran", surface))
+  const cadre = el("div", "terminal", vitre)
+  cadre.role = "dialog"
+  cadre.ariaLabel = "Terminal"
+  cadre.ariaModal = "true"
+  return { cadre, vitre, barre, chemin, fermer, surface }
+}
+
 /** Ouvre le terminal, depuis `bouton` s’il y en a un : la fenêtre en sort, et y rentre à la fermeture. */
 export async function ouvrir(bouton?: Element | null) {
   if (term) return term.focus()
@@ -18,27 +49,26 @@ export async function ouvrir(bouton?: Element | null) {
   enCours = true
   const racine = document.documentElement
   const avant = document.activeElement as HTMLElement | null
-  const cadre = document.createElement("div")
-  cadre.className = "terminal"
-  cadre.setAttribute("role", "dialog")
-  cadre.setAttribute("aria-label", "Terminal")
-  cadre.setAttribute("aria-modal", "true")
-  const ecran = document.createElement("div")
-  cadre.append(ecran)
-  const place = bouton?.getBoundingClientRect()
-  if (place?.width) {
-    const depuis = [place.top, innerWidth - place.right, innerHeight - place.bottom, place.left]
-    cadre.style.setProperty("--depuis", depuis.map((v) => `${Math.round(v)}px`).join(" "))
-  }
+  const { cadre, vitre, barre, chemin, fermer: croix, surface } = fenetre()
   document.body.append(cadre)
+  // la fenêtre fermée a la place du bouton, mesurée depuis ses bords à elle
+  const place = bouton?.getBoundingClientRect()
+  const bord = vitre.getBoundingClientRect()
+  if (place?.width) {
+    const depuis = [place.top - bord.top, bord.right - place.right, bord.bottom - place.bottom, place.left - bord.left]
+    vitre.style.setProperty("--depuis", depuis.map((v) => `${Math.round(v)}px`).join(" "))
+  }
   racine.dataset.terminal = ""
   racine.style.overflow = "hidden"
 
   let worker: Worker | null = null
-  const core = await GhosttyCore.load({ foregroundColor: "#F2EEF7", backgroundColor: "#0D0912" })
-  const ouvert = new WTerm(ecran, {
+  // le moteur peint dans les couleurs de la fenêtre, celles des jetons sombres (terminal.css)
+  const jeton = (nom: string) => getComputedStyle(cadre).getPropertyValue(nom).trim()
+  const core = await GhosttyCore.load({ foregroundColor: jeton("--fe-text"), backgroundColor: jeton("--fe-bg") })
+  const ouvert = new WTerm(surface, {
     core,
-    renderer: "webgl",
+    // le DOM, pas WebGL : son fond suit --term-bg, transparent, et laisse voir le verre (terminal.css)
+    renderer: "dom",
     onData: (data: string) => worker?.postMessage({ type: "data", data }),
     onResize: (columns: number, rows: number) => worker?.postMessage({ type: "resize", columns, rows }),
   })
@@ -46,7 +76,10 @@ export async function ouvrir(bouton?: Element | null) {
   term = ouvert
   enCours = false
 
+  let ferme = false
   function fermer() {
+    if (ferme) return
+    ferme = true
     worker?.terminate()
     worker = null
     cadre.classList.remove("ouvert")
@@ -62,9 +95,17 @@ export async function ouvrir(bouton?: Element | null) {
       cadre.remove()
       term = null
     }
-    cadre.addEventListener("transitionend", fin, { once: true })
+    vitre.addEventListener("transitionend", (event) => event.target === vitre && fin())
     setTimeout(fin, 600)
   }
+  croix.addEventListener("click", fermer)
+  // un clic ailleurs sur la barre laisse le clavier au terminal
+  barre.addEventListener("mousedown", (event) => {
+    if (event.target !== croix && !croix.contains(event.target as Node)) {
+      event.preventDefault()
+      ouvert.focus()
+    }
+  })
 
   worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
   worker.addEventListener("message", (event: MessageEvent) => {
@@ -72,6 +113,7 @@ export async function ouvrir(bouton?: Element | null) {
     if (message.type === "out") ouvert.write(message.data)
     else if (message.type === "exit") fermer()
     else if (message.type === "main") cadre.classList.toggle("main", message.hand)
+    else if (message.type === "titre") chemin.textContent = message.text
     else if (message.type === "ouvre") {
       // un mail s’ouvre sur place, un lien dans un nouvel onglet
       if (message.url.startsWith("mailto:")) location.href = message.url

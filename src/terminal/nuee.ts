@@ -7,8 +7,8 @@ import { type Frame, type Rect, setCell } from "tui"
 import { shapes } from "etourneau/murmuration"
 import { createLettering, placesOf } from "./lettering.ts"
 
-// The night, and the flock's purples, sparse to dense (etourneau/tokens, dark theme). A cell takes 0xrrggbb.
-const NIGHT = 0x0d0912
+// The flock's purples, sparse to dense (etourneau/tokens, dark theme), on the window's glass (-1: no background of its
+// own). A cell takes 0xrrggbb.
 const SHADES = [0x7d4fc8, 0x9571da, 0xae92ea, 0xc8b3fa, 0xdfd3ff]
 // A bird's shade is how crowded its neighbourhood is (birds within 40 px): the heart of the flock shines, its edge
 // fades into the night, and the folds of the flock show as it turns. A bird on its place shines the most.
@@ -16,6 +16,9 @@ const CROWDED = 22
 
 // The flock lives in pixels, as on the site: a braille dot stands for PX pixels (a 9 × 18 px cell has 4.5 px dots).
 export const PX = 5
+/** In the flock's pixels, from the corner of the rect it flies in: the middle of a dot, and the corner of a cell. */
+export const atDot = (x: number, y: number): [number, number] => [(x + 0.5) * PX, (y + 0.5) * PX]
+export const atCell = (column: number, row: number): [number, number] => [column * 2 * PX, row * 4 * PX]
 // Flock speeds, 1 being the site's original setting at 60 frames/s: the free flight (0.8 on the site, so as not to
 // draw the eye during the read; here it is the show), and the birds on their way to a place, as on the site.
 const SPEED_FREE = 1.1
@@ -69,6 +72,8 @@ let word: string | null = null
 // The shape the flock draws, as the site's flock draws each project (etourneau/murmuration's shapes), or null.
 let figure: Shape | null = null
 export type Shape = keyof typeof shapes
+// The places the app gave the flock to perch on, by the key it gave them, or null.
+let perch: string | null = null
 let zone: { x: number; y: number; rx: number; ry: number } | null = null
 // The game: the point the flock follows instead of its wandering one, and the falcon, with the birds it took.
 let leader: [number, number] | null = null
@@ -175,6 +180,7 @@ export function write(text: string) {
   if (!lettering) return
   word = text
   figure = null
+  perch = null
   const dw = vw / PX
   const dh = vh / PX
   // a word is wide and short: in a wide frame, the height is what limits it, so it may take nearly half of it
@@ -184,7 +190,7 @@ export function write(text: string) {
   const ox = (dw - mask.width) / 2
   const oy = dh * 0.6 - mask.height / 2
   zone = { x: vw / 2, y: (oy - mask.height * 0.55) * PX, rx: mask.width * PX * 0.36, ry: Math.max(24, mask.height * PX * 0.22) }
-  regroup(places.map(([x, y]) => [(ox + x + 0.5) * PX, (oy + y + 0.5) * PX]))
+  regroup(places.map(([x, y]) => atDot(ox + x, oy + y)))
 }
 
 /** Lands the flock on a shape of the site, as large as fits, a little low; the spare birds circle above it. The
@@ -194,6 +200,7 @@ export function form(name: Shape) {
   if (!draw || typeof OffscreenCanvas === "undefined" || !vw) return
   word = null
   figure = name
+  perch = null
   const dw = Math.floor(vw / PX)
   const dh = Math.floor(vh / PX)
   // the shapes' frame is 720 × 640; a dot is a pixel of it, scaled
@@ -212,8 +219,21 @@ export function form(name: Shape) {
   const ox = (dw - width) / 2
   const oy = (dh - height) * 0.75
   zone = { x: vw / 2, y: Math.max(12, oy * PX * 0.5), rx: width * PX * 0.3, ry: Math.max(12, oy * PX * 0.4) }
-  regroup(places.map(([x, y]) => [(ox + x + 0.5) * PX, (oy + y + 0.5) * PX]))
+  regroup(places.map(([x, y]) => atDot(ox + x, oy + y)))
 }
+
+/** Perches the flock on `places`, in pixels, as the site's flock perches on the lines of the career; the spare birds
+ * circle in `spare`. `key` says which places they are: the app gives them again when its key changes. */
+export function land(key: string, places: [number, number][], spare: { x: number; y: number; rx: number; ry: number }) {
+  word = null
+  figure = null
+  perch = key
+  zone = spare
+  regroup(places)
+}
+
+/** The key of the places the flock perches on, if it does. */
+export const landed = () => perch
 
 /** The shape the flock holds, if it holds one. */
 export const shape = () => figure
@@ -222,6 +242,7 @@ export const shape = () => figure
 export function fly() {
   word = null
   figure = null
+  perch = null
   zone = null
   regroup([])
 }
@@ -428,7 +449,7 @@ function draw(frame: Frame, rect: Rect) {
     dots[at] |= DOTS[((y & 3) << 1) | (x & 1)] as number
     if (b.n > (crowd[at] as number)) crowd[at] = Math.min(255, b.n)
   }
-  const styles = SHADES.map((shade) => frame.styles.colors(shade, NIGHT))
+  const styles = SHADES.map((shade) => frame.styles.colors(shade, -1))
   for (let at = 0; at < dots.length; at++) {
     const d = dots[at] as number
     if (!d) continue
