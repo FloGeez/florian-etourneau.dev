@@ -57,8 +57,17 @@ main, .pied { position: relative; z-index: 1; }
 .fe-place { stroke: var(--fe-focus); stroke-width: 2; stroke-dasharray: 3 4; opacity: 0; transition: opacity .4s; }
 .picto { width: 20px; height: 20px; flex-shrink: 0; color: var(--fe-text); }
 
+/* ——— Le verre ———
+   Ce qui flotte sur la page la laisse voir, floutée : l’en-tête, la bulle du panneau, le terminal et sa barre.
+   --verre : la surface qu’il teinte (la surface du thème par défaut) ; --verre-part : combien elle couvre ;
+   --verre-flou : combien il floute. */
+.verre, .tableau::after {
+  background: color-mix(in srgb, var(--verre, var(--fe-surface)) var(--verre-part, 72%), transparent);
+  -webkit-backdrop-filter: var(--verre-flou, blur(14px) saturate(1.4)); backdrop-filter: var(--verre-flou, blur(14px) saturate(1.4));
+}
+
 /* ——— En-tête ——— */
-.entete { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--fe-bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid transparent; transition: border-color .2s; }
+.entete { --verre: var(--fe-bg); --verre-part: 84%; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; border-bottom: 1px solid transparent; transition: border-color .2s; }
 .entete.defile { border-bottom-color: var(--fe-border); }
 .entete .enveloppe { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 68px; }
 .marque { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; letter-spacing: -0.02em; color: var(--fe-text); text-decoration: none; }
@@ -73,7 +82,17 @@ main, .pied { position: relative; z-index: 1; }
 .nav .ic-marque { display: block; flex-shrink: 0; width: 18px; height: 18px; background-color: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 .ic-github { --ic: url('/icons/github.svg'); }
 .ic-linkedin { --ic: url('/icons/linkedin.png'); }
-.theme { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; border: 1.5px solid var(--fe-border); background: transparent; color: var(--fe-text); cursor: pointer; margin-left: 6px; }
+/* Le bouton carré : la bascule de thème, le bouton du terminal, et la croix de sa fenêtre (--taille). */
+.bouton-carre {
+  display: inline-grid; place-items: center; width: var(--taille, 44px); height: var(--taille, 44px); padding: 0;
+  border-radius: 10px; border: 1.5px solid var(--fe-border); background: transparent; color: var(--fe-text);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--fe-duration-flash) var(--fe-ease-out);
+}
+.bouton-carre:active { transform: scale(.97); }
+.bouton-carre:focus-visible { outline: 2px solid var(--fe-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .bouton-carre:active { transform: none; } }
+.nav .bouton-carre { margin-left: 6px; }
 .theme .picto { color: currentColor; }
 .theme .lune { display: none; }
 :root[data-theme="dark"] .theme .soleil { display: none; }
@@ -130,7 +149,7 @@ h1 .deux { color: var(--fe-primary); display: block; }
 .tableau { pointer-events: auto; }
 .tableau::after {
   content: attr(data-bulle); position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 2; width: min(240px, calc(100vw - 32px)); padding: 8px 12px;
-  background: var(--fe-surface); border: 1px solid var(--fe-border); border-radius: 6px;
+  border: 1px solid var(--fe-border); border-radius: 6px;
   font: 400 12px/1.4 var(--fe-font-code); color: var(--fe-text-muted); text-align: left;
   opacity: 0; transform: translateY(4px); transition: opacity var(--fe-duration-short), transform var(--fe-duration-short) var(--fe-ease-out); pointer-events: none;
 }
@@ -532,14 +551,5 @@ h1 .deux { color: var(--fe-primary); display: block; }
   #adresse { transition: none; }
 }
 
-/* Le bouton du terminal (scripts/terminal.js) : le jumeau de la bascule de thème, son >_ en violet. */
-.terminal-bouton {
-  display: inline-grid; place-items: center; width: 44px; height: 44px; margin-left: 6px;
-  border-radius: 10px; border: 1.5px solid var(--fe-border); background: transparent;
-  font: 700 15px/1 var(--fe-font-code); color: var(--fe-primary); letter-spacing: -.02em;
-  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-  transition: transform var(--fe-duration-flash) var(--fe-ease-out);
-}
-.terminal-bouton:active { transform: scale(.97); }
-.terminal-bouton:focus-visible { outline: 2px solid var(--fe-primary); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .terminal-bouton:active { transform: none; } }
+/* Le bouton du terminal (scripts/terminal.js) : un bouton carré, son >_ en violet. */
+.terminal-bouton { font: 700 15px/1 var(--fe-font-code); color: var(--fe-primary); letter-spacing: -.02em; }

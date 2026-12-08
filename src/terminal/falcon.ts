@@ -10,7 +10,6 @@ const LENGTH = 40_000
 const ORANGE = "#DC8F6C"
 const MUTED = "#B5AFBE"
 const PALE = "#6F6879"
-const NIGHT = "#0D0912"
 // How high the falcon circles, in pixels from the top of the frame.
 const HIGH = 16
 
@@ -138,7 +137,7 @@ export function tick(frame: Frame, rect: Rect): { saved: number; best: boolean }
   animate(frame, rect, false)
   // the falcon, its mark, and the score at the top of the frame
   const cell = (x: number, y: number) => [rect.x + Math.floor(x / PX / 2), rect.y + Math.floor(y / PX / 4)] as const
-  const bold = { fg: ORANGE, bg: NIGHT, bold: true }
+  const bold = { fg: ORANGE, bg: "default", bold: true }
   if (g.phase === "aim" && Math.floor(now / 120) % 2 === 0) {
     const [cx, cy] = cell(g.target[0], g.target[1])
     text(frame, cx, cy, "×", bold)
@@ -148,8 +147,8 @@ export function tick(frame: Frame, rect: Rect): { saved: number; best: boolean }
   if (fy >= rect.y && fy < rect.y + rect.rows) text(frame, Math.max(rect.x, fx - 1), fy, look, bold)
   const left = Math.max(0, Math.ceil((LENGTH - (now - g.start)) / 1000))
   const score = `faucon   0:${String(left).padStart(2, "0")}   ${size()}/${BIRDS}`
-  text(frame, rect.x + rect.columns - widthOf(score), rect.y, score, { fg: MUTED, bg: NIGHT })
-  text(frame, rect.x, rect.y, "←↑↓→ ou la souris : guide la nuée · échap arrête", { fg: PALE, bg: NIGHT })
+  text(frame, rect.x + rect.columns - widthOf(score), rect.y, score, { fg: MUTED, bg: "default" })
+  text(frame, rect.x, rect.y, "←↑↓→ ou la souris : guide la nuée · échap arrête", { fg: PALE, bg: "default" })
   if (!g.over && now - g.start < LENGTH && size() > 0) return null
   // over: the flock writes what is left of it
   game = null
