@@ -262,6 +262,8 @@ function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElem
     // ce que la barre porte (pastilles, titre) paraît quand elle est formée ; ce que le terminal écrit, derrière le store
     barre.animate(ouvre ? fondu(0, 1, 0.25, 0.45) : fondu(1, 0, 0.5, 0.75), options("barre")),
     ecran.animate(ouvre ? fondu(0, 1, 0.35, 0.75) : fondu(1, 0, 0, 0.3), options("ecran")),
+    // la page se floute pendant que la barre s’étire, et revient pendant que le store s’enroule
+    cadre.animate(ouvre ? fondu(0, 1, 0, 0.4) : fondu(1, 0, 0, 0.6), { ...options("flou"), pseudoElement: "::before" }),
   ]
   for (const animation of animations) reprendre(animation, avant[animation.id])
   const [trajet] = animations

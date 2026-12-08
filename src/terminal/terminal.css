@@ -48,6 +48,19 @@
 .nuees > * { position: absolute; }
 .terminal.transforme .fenetre { box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 24px 64px -16px transparent; }
 .terminal.transforme :is(.fenetre, .libelle) { will-change: transform, opacity; }
+/* derrière, la page floutée, un peu assombrie : le flou vient avec la fenêtre (la transformation l’anime, ouvrir.ts ;
+   sinon un fondu, comme elle) */
+.terminal::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  background: color-mix(in srgb, var(--fe-dark-bg) 20%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
+  opacity: 0; transition: opacity var(--fe-duration-flash) var(--fe-ease-out);
+}
+.terminal.ouvert::before { opacity: 1; transition-duration: var(--fe-duration-short); }
+.terminal.instant::before { transition: none; }
+/* la nuée s’efface : sous le flou, chacun de ses battements le ferait recalculer sur tout l’écran */
+.nuee-page { transition: opacity var(--fe-duration-short) var(--fe-ease-out); }
+:root[data-terminal] .nuee-page { opacity: 0; }
 /* derrière, la page ne bouge plus : on n’en voit qu’un bord, et elle travaillerait pour rien */
 :root[data-terminal] main :is(*, *::before, *::after) { animation-play-state: paused; }
 /* elle ne défile plus non plus, et sa barre de défilement s’en va : sa place reste, sinon l’en-tête glisserait d’autant
