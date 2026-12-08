@@ -16,6 +16,10 @@ export function initNuee({ scene, VB, seuilEnvol }, planche) {
   const couleurs = () => [css('--fe-birds'), css('--fe-birds'), css('--fe-birds-2')];
   const nuee = createMurmuration(document.getElementById('nuee'), { count: innerWidth <= 860 ? 200 : 320, colors: couleurs(), debug });
   initTheme(() => nuee.setColors(couleurs()));
+  // le terminal ouvert (data-terminal, terminal/ouvrir.ts), la nuée se fige en plein vol, floutée derrière sa fenêtre :
+  // elle ne calcule plus rien, et le flou ne se recalcule pas ; elle repart quand il se referme
+  new MutationObserver(() => (root.hasAttribute('data-terminal') ? nuee.pause() : nuee.resume()))
+    .observe(root, { attributes: true, attributeFilter: ['data-terminal'] });
 
   const pointsFil = () => {
     const r = scene.getBoundingClientRect(), k = r.width / VB.w, pts = [];

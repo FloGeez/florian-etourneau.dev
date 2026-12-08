@@ -58,9 +58,6 @@
 }
 .terminal.ouvert::before { opacity: 1; transition-duration: var(--fe-duration-short); }
 .terminal.instant::before { transition: none; }
-/* la nuée s’efface : sous le flou, chacun de ses battements le ferait recalculer sur tout l’écran */
-.nuee-page { transition: opacity var(--fe-duration-short) var(--fe-ease-out); }
-:root[data-terminal] .nuee-page { opacity: 0; }
 /* derrière, la page ne bouge plus : on n’en voit qu’un bord, et elle travaillerait pour rien */
 :root[data-terminal] main :is(*, *::before, *::after) { animation-play-state: paused; }
 /* elle ne défile plus non plus, et sa barre de défilement s’en va : sa place reste, sinon l’en-tête glisserait d’autant
