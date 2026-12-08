@@ -22,24 +22,23 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, classe: string, ...co
 // la pastille qui ferme : son rond et sa croix dans un même dessin, pour qu’ils restent concentriques à toute échelle
 const CROIX = '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="6"/><path d="M4 4 L8 8 M8 4 L4 8"/></svg>'
 
-/** La fenêtre, en verre : sa barre (les pastilles, dont la première ferme ; qui et où) et son écran, où wterm se pose
+/** La fenêtre, en verre : sa barre (les pastilles, dont la première ferme ; qui) et son écran, où wterm se pose
  * dans un élément à lui (il y met sa classe). */
 function fenetre() {
-  const chemin = el("span", "chemin", "~")
   const fermer = el("button", "fermer")
   fermer.type = "button"
   fermer.ariaLabel = "Fermer le terminal"
   fermer.title = "Fermer (Échap)"
   fermer.innerHTML = CROIX
   const pastilles = el("div", "pastilles", fermer, el("span", ""), el("span", ""))
-  const barre = el("div", "barre verre", pastilles, el("span", "titre", "florian@etourneau ", chemin))
+  const barre = el("div", "barre verre", pastilles, el("span", "titre", "florian@etourneau"))
   const surface = el("div", "")
   const vitre = el("div", "fenetre verre", barre, el("div", "ecran", surface))
   const cadre = el("div", "terminal", vitre)
   cadre.role = "dialog"
   cadre.ariaLabel = "Terminal"
   cadre.ariaModal = "true"
-  return { cadre, vitre, barre, chemin, fermer, surface }
+  return { cadre, vitre, barre, fermer, surface }
 }
 
 /** Ouvre le terminal, depuis `bouton` s’il y en a un : la fenêtre en sort, et y rentre à la fermeture. */
@@ -49,7 +48,7 @@ export async function ouvrir(bouton?: Element | null) {
   enCours = true
   const racine = document.documentElement
   const avant = document.activeElement as HTMLElement | null
-  const { cadre, vitre, barre, chemin, fermer: croix, surface } = fenetre()
+  const { cadre, vitre, barre, fermer: croix, surface } = fenetre()
   document.body.append(cadre)
   // la fenêtre fermée a la place du bouton, mesurée depuis ses bords à elle
   const place = bouton?.getBoundingClientRect()
@@ -113,7 +112,6 @@ export async function ouvrir(bouton?: Element | null) {
     if (message.type === "out") ouvert.write(message.data)
     else if (message.type === "exit") fermer()
     else if (message.type === "main") cadre.classList.toggle("main", message.hand)
-    else if (message.type === "titre") chemin.textContent = message.text
     else if (message.type === "ouvre") {
       // un mail s’ouvre sur place, un lien dans un nouvel onglet
       if (message.url.startsWith("mailto:")) location.href = message.url

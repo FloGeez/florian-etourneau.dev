@@ -73,15 +73,6 @@ export function onOpen(handler: (url: string) => void) {
   open = handler
 }
 
-// Where one is, as the window's title last heard it.
-let titled = ""
-let title = (_path: string) => {}
-
-/** Told where one is, for the window's title, each time it changes. */
-export function onTitle(handler: (path: string) => void) {
-  title = handler
-}
-
 /** Told when the pointer comes onto something to click, and when it leaves it. */
 export function onPoint(handler: (hand: boolean) => void) {
   point = handler
@@ -424,7 +415,7 @@ function prompt(frame: Frame, columns: number, rows: number, narrow: boolean) {
       id: "commande",
       label: "Commande",
       value: typed,
-      placeholder: "tape une commande, ou Tab",
+      placeholder: "tape une commande",
       autoFocus: true,
       // out of Tab's order: Tab completes the command
       tabIndex: -1,
@@ -558,26 +549,21 @@ function menu(frame: Frame, x: number, bottom: number, columns: number) {
   })
 }
 
-/** The bottom row, as tmux keeps one: the commands one would try first on the left, the flock and the time on the right. */
+/** The bottom row, as tmux keeps one: the flock and the time, on the right. The tabs are over it all, and the commands
+ * a Tab away: no button repeats them here. */
 function status(frame: Frame, columns: number, y: number, narrow: boolean) {
-  paint(frame, { x: 0, y, columns, rows: 1 }, { bg: GLASS })
-  let x = 1
-  for (const name of narrow ? ["projects", "career", "flock", "help"] : ["projects", "career", "flock", "about", "contact", "help"]) {
-    x = link(frame, x, y, ` ${name} `, style(MUTED), () => run(name)) + 1
-  }
   if (narrow) return
   const now = new Date()
   const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
   const right = ` ${size()} étourneaux · ${frame.fps} fps │ ${time} `
   const at = columns - widthOf(right) - 1
-  if (at > x + 2) text(frame, at, y, right, style(MUTED))
+  text(frame, at, y, right, style(MUTED))
 }
 
 export function view(frame: Frame) {
   const { columns, rows } = frame.rect
   const narrow = columns < NARROW
   zones = []
-  if (pathOf(tab) !== titled) title((titled = pathOf(tab)))
   paint(frame, frame.rect, { bg: GLASS })
   bar(frame, columns, narrow)
   const wide = columns >= WIDE

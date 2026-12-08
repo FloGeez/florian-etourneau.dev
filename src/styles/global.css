@@ -3,6 +3,8 @@
   /* alias du site */
   --gouttiere: var(--fe-page-gutter);
   --largeur: var(--fe-page-width);
+  /* la hauteur de l’en-tête, jusqu’à son trait : la barre du terminal pose le sien dessus */
+  --entete: 68px;
 }
 
 /* ——— Base ——— */
@@ -69,7 +71,7 @@ main, .pied { position: relative; z-index: 1; }
 /* ——— En-tête ——— */
 .entete { --verre: var(--fe-bg); --verre-part: 84%; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; border-bottom: 1px solid transparent; transition: border-color .2s; }
 .entete.defile { border-bottom-color: var(--fe-border); }
-.entete .enveloppe { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 68px; }
+.entete .enveloppe { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: var(--entete); }
 .marque { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; letter-spacing: -0.02em; color: var(--fe-text); text-decoration: none; }
 .marque .logo { width: 22px; height: 28px; }
 .nav { display: flex; align-items: center; gap: 6px; }
