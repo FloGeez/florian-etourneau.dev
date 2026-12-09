@@ -1,8 +1,9 @@
-/* Le terminal : une fenêtre posée sur la page, sur un fond à elle, sombre, que des taches de couleur éclairent, et
-   qui ne bouge pas. Sa première pastille la ferme, comme un clic à côté. Toujours dans le thème sombre : elle prend les
-   jetons sombres de la marque (etourneau/tokens). Cliqué, le bouton qui l’ouvre devient elle :
-   il s’étire le long de l’en-tête et devient sa barre, puis elle se déroule jusqu’en bas, comme un store (ouvrir.ts) ;
-   à la fermeture, elle s’enroule dans sa barre, qui redevient le bouton. La fenêtre, elle, ne bouge pas : wterm mesure ses lignes à l’ouverture. */
+/* Le terminal : une fenêtre posée sur la page, sur un fond à elle, sombre, que des nuées éclairent, et qui ne bouge
+   pas. Sa première pastille la ferme, comme un clic à côté. Toujours dans le thème sombre : elle prend les
+   jetons sombres de la marque (etourneau/tokens). Cliqué, le bouton qui l’ouvre devient elle : il s’étire le long de
+   l’en-tête et devient sa barre, puis elle se déroule jusqu’en bas, comme un store (ouvrir.ts) ; à la fermeture, elle
+   s’enroule dans sa barre, qui redevient le bouton. La fenêtre, elle, ne bouge pas : wterm mesure ses lignes à
+   l’ouverture. */
 .terminal {
   --fe-bg: var(--fe-dark-bg);
   --fe-surface: var(--fe-dark-surface);
@@ -33,16 +34,16 @@
   display: flex; flex-direction: column; overflow: hidden;
   border: 1px solid var(--fe-border); border-radius: 12px;
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 24px 64px -16px rgb(0 0 0 / 0.6);
+  /* sans transformation (pas de bouton, mouvement réduit) : un fondu, plus court pour s’en aller */
+  opacity: 0; transition: opacity var(--fe-duration-flash) var(--fe-ease-out), box-shadow var(--fe-duration-short) var(--fe-ease-out);
 }
-/* sans transformation (pas de bouton, mouvement réduit) : un fondu, plus court pour s’en aller */
-.fenetre { opacity: 0; transition: opacity var(--fe-duration-flash) var(--fe-ease-out), box-shadow var(--fe-duration-short) var(--fe-ease-out); }
 .terminal.ouvert .fenetre { opacity: 1; transition-duration: var(--fe-duration-short); }
 /* d’un coup : au clavier, ou quand la transformation la montre ; son ombre, elle, vient en douceur une fois posée */
 .terminal.instant .fenetre { transition-property: box-shadow; }
 /* le contour de la fenêtre pendant qu’elle se déroule, un tracé sur toute la page, par-dessus ; et le >_ du bouton, qui
    descend jusqu’à l’invite, sa > en tête (ouvrir.ts) */
 .terminal :is(.contour, .libelle) { position: fixed; pointer-events: none; }
-.terminal .contour { inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--fe-border); }
+.terminal .contour { inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; }
 .terminal .libelle { transform-origin: 25% 50%; }
 /* pendant le trajet, son ombre attend qu’elle soit posée (la découpe la couperait) ; ce qui bouge a sa couche, et le
    compositeur l’anime seul */
@@ -84,7 +85,6 @@
 .pastilles > :nth-child(1) { background: none; }
 .pastilles > :nth-child(2) { background: var(--fe-dark-logo-wing-far); }
 .pastilles > :nth-child(3) { background: var(--fe-primary); }
-.fermer:focus-visible { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .pastilles:hover > * { opacity: 1; } }
 @media (hover: none), (pointer: coarse) { .fermer, .fermer path { opacity: 1; } }
 .fermer {
@@ -100,7 +100,7 @@
 @media (hover: hover) and (pointer: fine) { .pastilles:hover .fermer path { opacity: 1; } }
 /* plus marqué qu’un bouton : sur 12 px, .97 ne se verrait pas */
 .fermer:active { transform: scale(.85); }
-.fermer:focus-visible { outline: 2px solid var(--fe-primary); outline-offset: 2px; }
+.fermer:focus-visible { opacity: 1; outline: 2px solid var(--fe-primary); outline-offset: 2px; }
 .ecran { position: relative; flex: 1; min-height: 0; }
 /* une flèche, et une main sur ce qui se clique (l’app le dit, app.ts) : ce n’est pas du texte à sélectionner */
 .ecran, .ecran * { cursor: default; }

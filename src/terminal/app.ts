@@ -6,7 +6,7 @@
  * the links, the folders. A status line at the bottom, as tmux keeps one. It runs in a Web Worker
  * (worker.ts), on the whole screen the site gives it from its header button or Ctrl K (ouvrir.ts). */
 import { type Frame, Input, type Key, matchesShortcut, paint, type Rect, setCell, text, truncate, widthOf, wrap } from "tui"
-import { answer, card, FOLDERS, type Ink, type Line, parcours, pathOf, PROJECTS, type Suggestion, suggestions, TABS, type Tab } from "./contenu.ts"
+import { ABOUT, answer, bare, card, FOLDERS, type Ink, type Line, NO_LINK, NOMS, parcours, pathOf, PROJECTS, type Suggestion, suggestions, TABS, type Tab } from "./contenu.ts"
 import { play, playing, steer, stop, tick, total } from "./falcon.ts"
 import { type Logo, logo } from "./logo.ts"
 import { animate, atCell, atDot, fly, form, land, landed, PX, setCount, shape, size, write, writing } from "./nuee.ts"
@@ -23,6 +23,9 @@ const PALE = "#6F6879"
 const PRIMARY = "#C8B3FA"
 const VIOLET = "#AE92EA"
 const ORANGE = "#DC8F6C"
+// The edges that light up: a pane that has the keys, the prompt's box while one types.
+const LIT_EDGE = "#7D4FC8"
+const TYPING_EDGE = "#5B2A9E"
 // The palette under the card, as neofetch shows the terminal's colours: the flock's purples, then the accent.
 const SWATCHES = ["#7D4FC8", "#9571DA", "#AE92EA", "#C8B3FA", "#DFD3FF", "#DC8F6C"]
 // Under this many columns (a phone), the views stack instead of sitting side by side.
@@ -32,11 +35,9 @@ const WIDE = 120
 // The most lines the menu shows: every command
 const MENU = 20
 const WELCOME: Line[] = [
-  [["Un vrai terminal : tui (Vercel Labs) tourne dans un Web Worker, et le moteur de Ghostty, compilé en wasm, le peint dans ta page.", "muted"]],
+  [[ABOUT, "muted"]],
   [["help", "accent"], [" pour les commandes, ", "pale"], ["ls", "accent"], [" pour les fichiers, ou clique un onglet.", "pale"]],
 ]
-// The company names the site spells out.
-const NAMES: Record<string, string> = { OBS: "Orange Business Services" }
 
 // The window's glass: a cell on it keeps the terminal's default background, which lets the page show through, blurred
 // (terminal.css). The night stays a colour of ink, on the lilac of a chosen tab.
@@ -201,6 +202,15 @@ function home(frame: Frame, body: Rect, narrow: boolean, wide: boolean) {
   else flock(frame, { x: body.x, y: y + 2, columns: body.columns, rows: bottom - y - 2 })
 }
 
+/** A project's title, kind and text from (`x`, `y`), `width` wide, cut at row `end`. Returns the last row written. */
+function projectText(frame: Frame, project: (typeof PROJECTS)[number], x: number, y: number, width: number, end = Infinity) {
+  text(frame, x, y, project.title, style(TEXT, GLASS, true))
+  for (const line of wrap(project.kind, width)) text(frame, x, ++y, line, style(VIOLET))
+  y++
+  for (const line of wrap(project.text, width)) if (++y < end) text(frame, x, y, line, style(MUTED))
+  return y
+}
+
 function projects(frame: Frame, body: Rect, narrow: boolean) {
   PROJECTS.forEach((project, i) => {
     const y = body.y + i
@@ -216,13 +226,9 @@ function projects(frame: Frame, body: Rect, narrow: boolean) {
   let y = narrow ? body.y + PROJECTS.length + 1 : body.y
   const width = body.x + body.columns - x
   if (narrow) text(frame, body.x, y++, "─".repeat(body.columns), style(LINE))
-  const project = PROJECTS[chosen] as (typeof PROJECTS)[number]
-  text(frame, x, y, project.title, style(TEXT, GLASS, true))
-  for (const line of wrap(project.kind, width)) text(frame, x, ++y, line, style(VIOLET))
-  y++
-  for (const line of wrap(project.text, width)) text(frame, x, ++y, line, style(MUTED))
-  y += 2
-  if (!project.links.length) text(frame, x, y, "un outil interne, sans lien public", style(PALE))
+  const project = PROJECTS[chosen]!
+  y = projectText(frame, project, x, y, width) + 2
+  if (!project.links.length) text(frame, x, y, NO_LINK, style(PALE))
   let at = x
   project.links.forEach(({ label, url }, i) => {
     if (i === 0) at = link(frame, at, y, `⏎ ${label}`, style(ORANGE), () => open(url))
@@ -235,19 +241,24 @@ function projects(frame: Frame, body: Rect, narrow: boolean) {
   if (!narrow) for (let row = body.y; row <= Math.min(y, body.y + body.rows - 1); row++) text(frame, x - 2, row, "│", style(LINE))
 }
 
-/** A pane, as lazygit draws them: a rounded border with its title in it, and a note in the bottom one. The pane that
- * has the keys is lit. Returns the room inside, one column of air on each side. */
-function pane(frame: Frame, rect: Rect, title: string, lit: boolean, note = ""): Rect {
-  const edge = style(lit ? "#7D4FC8" : LINE)
-  const inner = rect.columns - 2
+/** A rounded border around `rect`, in `colour`. */
+function box(frame: Frame, rect: Rect, colour: string) {
+  const edge = style(colour)
   const bottom = rect.y + rect.rows - 1
-  text(frame, rect.x, rect.y, `╭${"─".repeat(inner)}╮`, edge)
-  text(frame, rect.x + 2, rect.y, ` ${title} `, style(lit ? PRIMARY : MUTED, GLASS, true))
+  text(frame, rect.x, rect.y, `╭${"─".repeat(rect.columns - 2)}╮`, edge)
   for (let y = rect.y + 1; y < bottom; y++) {
     text(frame, rect.x, y, "│", edge)
     text(frame, rect.x + rect.columns - 1, y, "│", edge)
   }
-  text(frame, rect.x, bottom, `╰${"─".repeat(inner)}╯`, edge)
+  text(frame, rect.x, bottom, `╰${"─".repeat(rect.columns - 2)}╯`, edge)
+}
+
+/** A pane, as lazygit draws them: a rounded border with its title in it, and a note in the bottom one. The pane that
+ * has the keys is lit. Returns the room inside, one column of air on each side. */
+function pane(frame: Frame, rect: Rect, title: string, lit: boolean, note = ""): Rect {
+  const bottom = rect.y + rect.rows - 1
+  box(frame, rect, lit ? LIT_EDGE : LINE)
+  text(frame, rect.x + 2, rect.y, ` ${title} `, style(lit ? PRIMARY : MUTED, GLASS, true))
   if (note) text(frame, rect.x + rect.columns - 3 - widthOf(note), bottom, ` ${note} `, style(PALE))
   return { x: rect.x + 2, y: rect.y + 1, columns: rect.columns - 4, rows: rect.rows - 2 }
 }
@@ -283,11 +294,7 @@ function projectPanes(frame: Frame, area: Rect) {
   const fits = (columns: number, rows: number) => Math.min((columns * 2) / 720, (rows * 4) / 640)
   const beside = preview.columns >= 100 && fits(preview.columns - 58, preview.rows) > fits(preview.columns, preview.rows - 12)
   const measure = beside ? 54 : Math.min(preview.columns - 2, 88)
-  let y = preview.y + 1
-  text(frame, preview.x + 1, y, project.title, style(TEXT, GLASS, true))
-  for (const line of wrap(project.kind, measure)) text(frame, preview.x + 1, ++y, line, style(VIOLET))
-  y++
-  for (const line of wrap(project.text, measure)) if (++y < preview.y + preview.rows) text(frame, preview.x + 1, y, line, style(MUTED))
+  const y = projectText(frame, project, preview.x + 1, preview.y + 1, measure, preview.y + preview.rows)
   const sky = beside
     ? { x: preview.x + 58, y: preview.y, columns: preview.columns - 58, rows: preview.rows }
     : { x: preview.x, y: y + 2, columns: preview.columns, rows: preview.y + preview.rows - y - 2 }
@@ -296,7 +303,7 @@ function projectPanes(frame: Frame, area: Rect) {
     if (shape() !== project.shape) form(project.shape)
   }
   const links = pane(frame, { ...right, y: right.y + right.rows - linksHeight, rows: linksHeight }, "links", false, project.links.length ? "⏎ ouvre le premier" : "")
-  if (!project.links.length) text(frame, links.x + 1, links.y, "un outil interne, sans lien public", style(PALE))
+  if (!project.links.length) text(frame, links.x + 1, links.y, NO_LINK, style(PALE))
   project.links.forEach(({ label, url }, i) => {
     text(frame, links.x + 1, links.y + i, i === 0 ? "⏎" : "·", style(i === 0 ? ORANGE : PALE))
     link(frame, links.x + 3, links.y + i, label, style(ORANGE), () => open(url))
@@ -321,7 +328,7 @@ function careerEntries(): Entry[] {
     // the company that sent its missions lasted as long as they did, as on the site
     const years = job.annees ?? missions.reduce((sum, m) => sum + m.annees, 0)
     return [
-      { name: [[i ? "○ " : "● ", i ? PALE : PRIMARY], [NAMES[job.boite] ?? job.boite, "bold"]], periode: job.periode, poste: [["│ ", LINE], [job.poste, MUTED]], years },
+      { name: [[i ? "○ " : "● ", i ? PALE : PRIMARY], [NOMS[job.boite] ?? job.boite, "bold"]], periode: job.periode, poste: [["│ ", LINE], [job.poste, MUTED]], years },
       ...missions.map((m, j): Entry => {
         const end = j === missions.length - 1
         return { name: [["│  " + (end ? "└ " : "├ "), LINE], [m.boite, "bold"]], periode: m.periode, poste: [["│  " + (end ? "  " : "│ "), LINE], [m.poste, MUTED]], years: m.annees }
@@ -393,12 +400,7 @@ function prompt(frame: Frame, columns: number, rows: number, narrow: boolean) {
   offered = hushed || !(typed.trim() || listing) ? [] : suggestions(typed, tab)
   if (!offered.length) printed(frame, top, columns)
   // the box: violet while one types, as a field that has the focus
-  const edge = style(typed ? "#5B2A9E" : LINE)
-  const inner = columns - 4
-  text(frame, 1, top, `╭${"─".repeat(inner)}╮`, edge)
-  text(frame, 1, y, "│", edge)
-  text(frame, columns - 2, y, "│", edge)
-  text(frame, 1, top + 2, `╰${"─".repeat(inner)}╯`, edge)
+  box(frame, { x: 1, y: top, columns: columns - 2, rows: 3 }, typed ? TYPING_EDGE : LINE)
   // where one is, as a shell shows its folder
   const path = pathOf(tab)
   text(frame, 3, y, path, style(VIOLET))
@@ -467,11 +469,8 @@ function prompt(frame: Frame, columns: number, rows: number, narrow: boolean) {
   status(frame, columns, rows - 1, narrow)
 }
 
-/** Without capitals or accents: `neo` is the start of `neofetch`, `nue` of `nuée`. */
-const bare = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
-
 /** Whether the first word typed is no command: Enter then takes the menu's. */
-const unknown = (value: string) => (answer(value, tab, size())?.lines?.[0]?.[0]?.[0] ?? "").startsWith("Je ne connais pas")
+const unknown = (value: string) => Boolean(answer(value, tab, size())?.unknown)
 
 // The colour of each ink, and whether it is bold.
 const INKS: Record<Ink, [string, boolean]> = {
@@ -494,7 +493,6 @@ function action(piece: string, ink: Ink): (() => void) | null {
   return null
 }
 
-/** What the last command printed, above the box: a line or two as is; more, over the view, under a rule. */
 /** What was said, a row a line: a line of one piece wraps, a line of several (a listing, a table) is cut at the edge. */
 function saidRows(columns: number): Line[] {
   const width = columns - 4
@@ -503,6 +501,7 @@ function saidRows(columns: number): Line[] {
   )
 }
 
+/** What the last command printed, above the box: a line or two as is; more, over the view, under a rule. */
 function printed(frame: Frame, top: number, columns: number) {
   const width = columns - 4
   const rows = saidRows(columns)

@@ -11,6 +11,9 @@ const resized = new Set<Listener>()
 const keyed = new Set<(chunk: Uint8Array) => void>()
 let columns = 80
 let rows = 24
+// off and removeListener: one gesture under its two Node names
+const unresize = (_event: string, listener: Listener) => (resized.delete(listener), stdout)
+const unkey = (_event: string, listener: (chunk: Uint8Array) => void) => (keyed.delete(listener), stdin)
 
 const stdout = {
   isTTY: true,
@@ -28,14 +31,8 @@ const stdout = {
     if (event === "resize") resized.add(listener)
     return stdout
   },
-  off(event: string, listener: Listener) {
-    resized.delete(listener)
-    return stdout
-  },
-  removeListener(event: string, listener: Listener) {
-    resized.delete(listener)
-    return stdout
-  },
+  off: unresize,
+  removeListener: unresize,
 }
 
 const stdin = {
@@ -46,14 +43,8 @@ const stdin = {
     if (event === "data") keyed.add(listener)
     return stdin
   },
-  off(event: string, listener: (chunk: Uint8Array) => void) {
-    keyed.delete(listener)
-    return stdin
-  },
-  removeListener(event: string, listener: (chunk: Uint8Array) => void) {
-    keyed.delete(listener)
-    return stdin
-  },
+  off: unkey,
+  removeListener: unkey,
   resume: () => stdin,
   pause: () => stdin,
 }
