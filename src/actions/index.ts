@@ -7,8 +7,8 @@ import { z } from 'astro/zod';
 import { RESEND_API_KEY, ALTCHA_HMAC_KEY } from 'astro:env/server';
 import { CappedMap, createChallenge, randomInt, verifySolution, type Challenge } from 'altcha-lib';
 import { deriveKey } from 'altcha-lib/algorithms/pbkdf2';
+import { EMAIL as DESTINATAIRE } from '../data/profil';
 
-const DESTINATAIRE = 'florian.etourneau@gmail.com';
 const EXPEDITEUR = 'florian-etourneau.dev <contact@florian-etourneau.dev>';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LIEN = /https?:\/\/|www\./gi;

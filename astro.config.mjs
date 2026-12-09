@@ -32,8 +32,8 @@ export default defineConfig({
   integrations: [favicons],
   // Le build écrit dans .vercel/ : le serveur de dev ne doit pas recharger la page pour autant.
   // Le worker du terminal charge tui et la nuée à la demande : il lui faut des modules ES.
-  // Le terminal n'est importé qu'à « nuée » : ses dépendances sont préparées dès le lancement du dev, sinon Vite les
-  // découvre en retard, les reprépare et la page garde des liens périmés (504 Outdated Optimize Dep).
+  // Le terminal n'est chargé qu'à l'approche de son bouton : ses dépendances sont préparées dès le lancement du dev,
+  // sinon Vite les découvre en retard, les reprépare et la page garde des liens périmés (504 Outdated Optimize Dep).
   vite: {
     server: { watch: { ignored: ['**/.vercel/**'] } },
     optimizeDeps: { include: ['@wterm/dom', '@wterm/ghostty', 'tui', 'opentype.js/dist/opentype.mjs'] },

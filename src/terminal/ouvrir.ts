@@ -147,8 +147,9 @@ function contour({ g, h, d, b, rh, rb }: Forme) {
     `H${x0 + rb}A${rb} ${rb} 0 0 1 ${x0} ${y1 - rb}V${y0 + rh}A${rh} ${rh} 0 0 1 ${x0 + rh} ${y0}Z`
 }
 
-/** Une transformation en cours : ses animations (la première est le trajet), et où en sont sa barre et son store. */
-type Transformation = { animations: Animation[]; etat: () => Elan }
+/** Une transformation en cours : ses animations, dont le trajet, qui mène les autres, et où en sont sa barre et son
+ * store. */
+type Transformation = { animations: Animation[]; trajet: Animation; etat: () => Elan }
 
 /** Où en sont la barre `a` et le store `d` (de 0, le bouton, à 1, la fenêtre), et leurs vitesses, par seconde. */
 type Elan = { a: number; d: number; va: number; vd: number }
@@ -231,12 +232,14 @@ function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElem
   const n = Math.max(pa.length, pd.length)
   const a = (p: number[], i: number) => p[Math.min(Math.max(i, 0), p.length - 1)]
   const mix = (u: number, v: number, p: number) => u + (v - u) * p
+  const melange = (u: Forme, v: Forme, p: number): Forme =>
+    ({ g: mix(u.g, v.g, p), h: mix(u.h, v.h, p), d: mix(u.d, v.d, p), b: mix(u.b, v.b, p), rh: mix(u.rh, v.rh, p), rb: mix(u.rb, v.rb, p) })
   const formes: Forme[] = Array.from({ length: n }, (_, i) => {
     const ia = a(pa, i), id = a(pd, i)
     const bas = mix(b.y + b.h, sousBarre, ia)
     return {
       g: mix(b.x, w.x, ia), h: mix(b.y, w.y, ia), d: mix(b.x + b.l, w.x + w.l, ia),
-      b: bas + (w.y + w.h - sousBarre) * id,
+      b: bas + store * id,
       rh: mix(rBouton, rFenetre, ia),
       // la barre seule garde des coins doux en bas ; déroulée, la fenêtre prend les siens
       rb: mix(mix(rBouton, 4, ia), rFenetre, id),
@@ -271,10 +274,7 @@ function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElem
   const [trajet] = animations
   const image = () => ((Number(trajet.currentTime) || 0) / duree) * (n - 1)
   // le contour suit la découpe, entre deux de ses images : un écran à 120 Hz en montre deux pour une
-  const entre = (i: number): Forme => {
-    const u = formes[Math.min(Math.floor(i), n - 1)], v = formes[Math.min(Math.ceil(i), n - 1)], p = i % 1
-    return { g: mix(u.g, v.g, p), h: mix(u.h, v.h, p), d: mix(u.d, v.d, p), b: mix(u.b, v.b, p), rh: mix(u.rh, v.rh, p), rb: mix(u.rb, v.rb, p) }
-  }
+  const entre = (i: number) => melange(formes[Math.min(Math.floor(i), n - 1)], formes[Math.min(Math.ceil(i), n - 1)], i % 1)
   const suivre = () => {
     if (!svg.isConnected) return
     chemin.setAttribute("d", contour(entre(Math.max(0, image()))))
@@ -296,7 +296,7 @@ function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElem
     const vitesse = (p: number[]) => ((a(p, i + 1) - a(p, i - 1)) / 2) * 60
     return { a: a(pa, i), d: a(pd, i), va: vitesse(pa), vd: vitesse(pd) }
   }
-  return { animations, etat }
+  return { animations, trajet, etat }
 }
 
 /** Ouvre le terminal, depuis `bouton` s’il y en a un : le bouton devient la fenêtre, et la redevient à la fermeture ;
@@ -385,9 +385,8 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false, depar
     }
     if (instant || !montre) return fin()
     if (morphe) {
-      cadre.classList.add("instant")
-      const reprise = ["running", "paused"].includes(ouverture?.animations[0].playState ?? "") ? ouverture : null
-      const { animations: [trajet] } = transformation(bouton as HTMLElement, cadre, vitre, barre, invite(surface), false, reprise)
+      const reprise = ["running", "paused"].includes(ouverture?.trajet.playState ?? "") ? ouverture : null
+      const { trajet } = transformation(bouton as HTMLElement, cadre, vitre, barre, invite(surface), false, reprise)
       // le bouton revient dessous : la barre s’y resserre, et s’efface sur lui
       bouton?.style.removeProperty("visibility")
       await trajet.finished
@@ -453,6 +452,6 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false, depar
   // la fenêtre posée, on ne voit plus la page que floutée, sur ses bords : ce qui y bouge peut s’arrêter (la nuée,
   // scenes.js) ; pendant qu’elle se déroule, la page vit encore autour
   const posee = () => { if (!ferme) racine.dataset.terminal = "ouvert" }
-  if (ouverture) ouverture.animations[0].finished.then(posee, () => {})
+  if (ouverture) ouverture.trajet.finished.then(posee, () => {})
   else posee()
 }

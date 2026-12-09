@@ -16,6 +16,10 @@ export interface Poste extends Partial<Ligne> {
 }
 
 const depuis = (debut: string) => (Date.now() - new Date(`${debut}-01`).getTime()) / (365.25 * 24 * 3600 * 1000);
+/** Les années d’expérience, depuis le premier poste (SFR, 09/2014). */
+export const experience = () => Math.floor(depuis('2014-09'));
+/** Les entreprises que le site écrit en toutes lettres. */
+export const NOMS: Record<string, string> = { OBS: 'Orange Business Services' };
 const dixieme = (n: number) => Math.round(n * 10) / 10;
 
 const missions: Ligne[] = [

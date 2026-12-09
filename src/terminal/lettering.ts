@@ -4,7 +4,7 @@
  * Pure JavaScript, no canvas: it runs the same under Node and in a Web Worker. */
 import { parse } from "opentype.js/dist/opentype.mjs"
 
-export interface Mask {
+interface Mask {
   width: number
   height: number
   data: Uint8Array

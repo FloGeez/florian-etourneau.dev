@@ -1,21 +1,27 @@
 /* What the terminal says, from the site's own words: the card of the home tab, the projects, the files, the commands.
- * The career comes from the site's data (data/parcours.ts). Plain data and small functions, to be rewritten freely. */
+ * The career, the e-mail and the home's words come from the site's data (data/parcours.ts, data/profil.ts). Plain
+ * data and small functions, to be rewritten freely. */
 
-import { parcours } from "../data/parcours.ts"
+import { experience, NOMS, parcours } from "../data/parcours.ts"
+import { ACCROCHE, EMAIL, INTRO, SURTITRE } from "../data/profil.ts"
 import type { Shape } from "./nuee.ts"
 
-export { parcours }
+export { NOMS, parcours }
 
-export const EMAIL = "florian.etourneau@gmail.com"
+/** Without capitals or accents: `neo` is the start of `neofetch`, `nue` of `nuée`. */
+export const bare = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
 
-// Years of experience, from the first job (SFR, 09/2014), as the site counts its timeline.
-export const years = () => Math.floor((Date.now() - new Date("2014-09-01").getTime()) / (365.25 * 24 * 3600 * 1000))
+/** What this terminal is, as it says it when it opens and to `about`. */
+export const ABOUT = "Un vrai terminal : tui (Vercel Labs) tourne dans un Web Worker, et le moteur de Ghostty, compilé en wasm, le peint dans ta page."
+
+/** What a project without a public link says in its place. */
+export const NO_LINK = "un outil interne, sans lien public"
 
 /** The home tab's card, as neofetch shows a machine: its keys in English as neofetch has them, a value, a note after. */
 export const card = (birds: number): [string, string, string?][] => [
   ["role", "Lead Product Engineer · MaxDS"],
   ["location", "Rennes"],
-  ["uptime", `${years()} ans`, "(depuis SFR, 2014)"],
+  ["uptime", `${experience()} ans`, "(depuis SFR, 2014)"],
   ["mission", "BPGO · lead dev, expert Angular"],
   ["also", "l’outillage IA de MaxDS"],
   ["stack", "TypeScript · Angular · Node"],
@@ -25,7 +31,7 @@ export const card = (birds: number): [string, string, string?][] => [
   ["flock", `${birds} étourneaux en vol`],
 ]
 
-export interface Project {
+interface Project {
   title: string
   kind: string
   text: string
@@ -84,7 +90,7 @@ export type Line = [string, Ink][]
 const say = (text: string, ink: Ink = "muted"): Line => [[text, ink]]
 
 /** What a command does: a tab to show, lines printed above the prompt, a word the flock writes, a link to open. */
-export interface Answer {
+interface Answer {
   tab?: Tab
   lines?: Line[]
   word?: string
@@ -98,6 +104,8 @@ export interface Answer {
   /** The falcon's game starts. */
   play?: boolean
   exit?: boolean
+  /** No command has this name: Enter then takes the menu's choice. */
+  unknown?: boolean
 }
 
 // —— The files: a home with three folders, one per tab, so `cd` and the tabs are the same thing. ——
@@ -112,8 +120,7 @@ interface File {
   project?: number
 }
 
-const slug = (title: string) => title.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-")
-const COMPANIES: Record<string, string> = { OBS: "Orange Business Services" }
+const slug = (title: string) => bare(title).replace(/[^a-z0-9]+/g, "-")
 
 const projectFile = (project: Project, i: number): File => ({
   name: `${slug(project.title)}.md`,
@@ -127,14 +134,14 @@ const projectFile = (project: Project, i: number): File => ({
     [],
     ...(project.links.length
       ? project.links.map(({ label, url }): Line => [["→ ", "pale"], [label.padEnd(11), "muted"], [url, "link"]])
-      : [say("un outil interne, sans lien public", "pale")]),
+      : [say(NO_LINK, "pale")]),
   ],
 })
 
 const careerFile = (job: (typeof parcours)[number]): File => ({
   name: `${slug(job.boite)}.md`,
   text: () => [
-    [[`# ${COMPANIES[job.boite] ?? job.boite}`, "bold"], [`  ${job.periode}`, "accent"]],
+    [[`# ${NOMS[job.boite] ?? job.boite}`, "bold"], [`  ${job.periode}`, "accent"]],
     say(job.poste, "text"),
     ...(job.missions?.length ? [[] as Line, say("missions", "pale")] : []),
     ...(job.missions ?? []).map((m): Line => [["· ", "pale"], [m.boite.padEnd(6), "bold"], [m.periode.padEnd(14), "accent"], [m.poste, "muted"]]),
@@ -148,11 +155,11 @@ export const FOLDERS: Record<Tab, File[]> = {
       name: "about.md",
       text: () => [
         [["# Florian Etourneau", "bold"]],
-        say("Lead Product Engineer chez MaxDS · Rennes", "accent"),
+        say(SURTITRE, "accent"),
         [],
-        say("Je fais simple. À utiliser, à faire évoluer.", "text"),
+        say(ACCROCHE.join(" "), "text"),
         [],
-        say("Développeur et lead technique avec plus de dix ans d’expérience, je conçois des applications de bout en bout avec deux priorités : livrer des interfaces évidentes pour l’utilisateur et simplifier la vie des développeurs qui les construisent avec moi.", "muted"),
+        say(INTRO, "muted"),
       ],
     },
     {
@@ -209,8 +216,7 @@ export const FOLDERS: Record<Tab, File[]> = {
   ],
 }
 
-const pathOf = (tab: Tab) => (tab === "home" ? "~" : `~/${tab}`)
-export { pathOf }
+export const pathOf = (tab: Tab) => (tab === "home" ? "~" : `~/${tab}`)
 
 /** Where `path` leads from the folder of `here`: a folder (by its tab), a file in one, or nowhere. */
 function resolve(path: string, here: Tab): { folder?: Tab; file?: File } {
@@ -356,9 +362,7 @@ const COMMANDS: Record<string, Command> = {
   fly: { about: "la nuée repart", run: () => ({ tab: "flock", fly: true, lines: [say("Et ils repartent.")] }) },
   about: {
     about: "ce terminal",
-    run: () => ({
-      lines: [say("Un vrai terminal : l’app tourne avec tui (Vercel Labs) dans un Web Worker, et le moteur de Ghostty, compilé en wasm, la peint dans ta page.")],
-    }),
+    run: () => ({ lines: [say(ABOUT)] }),
   },
   whoami: { about: "qui je suis", run: () => ({ tab: "home", lines: [say("Florian Etourneau, Lead Product Engineer chez MaxDS, à Rennes.")] }) },
   contact: { about: "m’écrire", run: () => ({ lines: [say(`${EMAIL}, ou le formulaire en bas du site.`)], url: `mailto:${EMAIL}` }) },
@@ -426,10 +430,8 @@ export function answer(input: string, here: Tab, birds: number): Answer | null {
   }
   const key = name.toLowerCase()
   const command = COMMANDS[ALIASES[key] ?? key]
-  return command ? command.run(words.join(" "), here, birds) : { lines: [say(`Je ne connais pas « ${name} ». Tab pour voir les commandes.`)] }
+  return command ? command.run(words.join(" "), here, birds) : { unknown: true, lines: [say(`Je ne connais pas « ${name} ». Tab pour voir les commandes.`)] }
 }
-
-const bare = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
 
 /** A line of the menu: what Tab puts in the prompt, and what the menu shows of it. */
 export interface Suggestion {

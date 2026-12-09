@@ -60,12 +60,11 @@ main, .pied { position: relative; z-index: 1; }
 .picto { width: 20px; height: 20px; flex-shrink: 0; color: var(--fe-text); }
 
 /* ——— Le verre ———
-   Ce qui flotte sur la page la laisse voir, floutée : l’en-tête, la bulle du panneau, le terminal et sa barre.
-   --verre : la surface qu’il teinte (la surface du thème par défaut) ; --verre-part : combien elle couvre ;
-   --verre-flou : combien il floute. */
+   Ce qui flotte sur la page la laisse voir, floutée : l’en-tête, la bulle du panneau.
+   --verre : la surface qu’il teinte (la surface du thème par défaut) ; --verre-part : combien elle couvre. */
 .verre, .tableau::after {
   background: color-mix(in srgb, var(--verre, var(--fe-surface)) var(--verre-part, 72%), transparent);
-  -webkit-backdrop-filter: var(--verre-flou, blur(14px) saturate(1.4)); backdrop-filter: var(--verre-flou, blur(14px) saturate(1.4));
+  -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
 }
 
 /* ——— En-tête ——— */
@@ -84,9 +83,9 @@ main, .pied { position: relative; z-index: 1; }
 .nav .ic-marque { display: block; flex-shrink: 0; width: 18px; height: 18px; background-color: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 .ic-github { --ic: url('/icons/github.svg'); }
 .ic-linkedin { --ic: url('/icons/linkedin.png'); }
-/* Le bouton carré : la bascule de thème, le bouton du terminal, et la croix de sa fenêtre (--taille). */
+/* Le bouton carré : la bascule de thème, le bouton du terminal. */
 .bouton-carre {
-  display: inline-grid; place-items: center; width: var(--taille, 44px); height: var(--taille, 44px); padding: 0;
+  display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0;
   border-radius: 10px; border: 1.5px solid var(--fe-border); background: transparent; color: var(--fe-text);
   cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   transition: transform var(--fe-duration-flash) var(--fe-ease-out);
