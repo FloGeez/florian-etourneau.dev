@@ -218,14 +218,16 @@ function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElem
   cadre.append(libelle)
   cadre.classList.add("transforme")
   // en s’ouvrant, le store part quand la barre a fait l’essentiel de son chemin, pour qu’on la voie formée ; en se
-  // fermant, il s’enroule d’abord, plus vite, et la barre se resserre ensuite. Repris, chacun repart de sa lancée : la
-  // barre qui bouge encore n’attend pas le store.
+  // fermant, il s’enroule d’abord, plus vite, et la barre ne se resserre qu’une fois le store remonté jusqu’à elle, à
+  // quelques pixels près : avant, sur un écran étroit, elle avait la largeur du bouton qu’il remontait encore. Repris,
+  // chacun repart de sa lancée : la barre qui bouge encore n’attend pas le store.
   const retour = (de: number, vitesse: number, retard: number) =>
-    apres(retard, ressort(0.28, 0, de > 0.01 ? -vitesse / de : 0)).map((x) => Math.min(1, de * (1 - x)))
+    apres(retard, ressort(0.24, 0, de > 0.01 ? -vitesse / de : 0)).map((x) => Math.min(1, de * (1 - x)))
   // le store, court : un ressort sans rebond sur toute la hauteur traîne longtemps sur ses derniers pixels
-  const [pa, pd] = ouvre
-    ? [ressort(0.38, 0), apres(14, ressort(0.3, 0))]
-    : [retour(depuis.a, depuis.va, Math.abs(depuis.va) > 0.05 ? 0 : Math.round(7 * depuis.d)), retour(depuis.d, depuis.vd, 0)]
+  const store = w.y + w.h - sousBarre
+  const pd = ouvre ? apres(14, ressort(0.3, 0)) : retour(depuis.d, depuis.vd, 0)
+  const enroule = Math.max(0, pd.findIndex((x) => x * store <= 10))
+  const pa = ouvre ? ressort(0.38, 0) : retour(depuis.a, depuis.va, Math.abs(depuis.va) > 0.05 ? 0 : enroule)
   const n = Math.max(pa.length, pd.length)
   const a = (p: number[], i: number) => p[Math.min(Math.max(i, 0), p.length - 1)]
   const mix = (u: number, v: number, p: number) => u + (v - u) * p
@@ -298,8 +300,10 @@ function transformation(bouton: HTMLElement, cadre: HTMLElement, vitre: HTMLElem
 }
 
 /** Ouvre le terminal, depuis `bouton` s’il y en a un : le bouton devient la fenêtre, et la redevient à la fermeture ;
- * d’un coup si on l’ouvre au `clavier`, ou si l’on préfère moins de mouvement. */
-export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
+ * d’un coup si on l’ouvre au `clavier`, ou si l’on préfère moins de mouvement. Avec `depart`, il se prépare caché dès
+ * l’appui sur le bouton (le moteur, l’app, son premier écran) et ne paraît qu’au relâché, quand `depart` donne vrai :
+ * le temps d’appuyer couvre celui de se préparer. Un appui abandonné (faux) le défait sans qu’on l’ait vu. */
+export async function ouvrir(bouton?: HTMLElement | null, clavier = false, depart?: Promise<boolean>) {
   if (term) return term.focus()
   if (enCours) return
   enCours = true
@@ -311,14 +315,13 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
   const morphe = Boolean(bouton?.getClientRects().length) && !reduit
   // « instant » : pas de fondu en CSS, la fenêtre paraît d’un coup, ou c’est la transformation qui la montre
   cadre.classList.toggle("instant", clavier || morphe)
+  // en attendant le relâché, il est là, à sa taille (wterm s’y mesure), mais ni vu ni touché
+  cadre.classList.add("attente")
   document.body.append(cadre)
-  racine.dataset.terminal = ""
-  racine.style.overflow = "hidden"
   // la barre du navigateur, sur un téléphone, prend le fond de la fenêtre, qui couvre l’écran ; elle revient à la fermeture
   const barres = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((meta) => [meta, meta.content] as const)
 
   let worker: Worker | null = null
-  for (const [meta] of barres) meta.content = getComputedStyle(cadre).getPropertyValue("--fe-bg").trim()
   const core = await (pret ?? moteur())
   pret = null
   const ouvert = new WTerm(surface, {
@@ -331,6 +334,25 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
   await ouvert.init()
   term = ouvert
   enCours = false
+  // au doigt, le clavier de l’écran n’apparaît pas d’office : il cacherait la moitié de l’app, qui se parcourt d’un
+  // toucher (ses onglets, ses liens). Il vient quand on touche l’invite, en bas, pour taper une commande.
+  // wterm garde le focus (l’app le veut, et le prend à chaque toucher) : c’est son champ qui dit au téléphone de
+  // sortir son clavier ou non. Un toucher sur l’invite le sort, un toucher plus haut le range.
+  const tactile = matchMedia("(hover: none), (pointer: coarse)").matches
+  const champ = surface.querySelector("textarea")
+  if (tactile && champ) {
+    champ.inputMode = "none"
+    surface.addEventListener("click", (event) => {
+      const lignes = surface.querySelectorAll(".term-row")
+      const haut = lignes[Math.max(0, lignes.length - 4)]?.getBoundingClientRect().top ?? 0
+      const mode = event.clientY >= haut ? "text" : "none"
+      if (champ.inputMode === mode) return
+      // le téléphone ne relit inputmode qu’au focus
+      champ.inputMode = mode
+      champ.blur()
+      champ.focus({ preventScroll: true })
+    })
+  }
 
   // la transformation en cours, s’il y en a une : une fermeture pendant l’ouverture la reprend d’où elle en est
   let ouverture: Transformation | null = null
@@ -404,12 +426,21 @@ export async function ouvrir(bouton?: HTMLElement | null, clavier = false) {
     }
   })
   worker.postMessage({ type: "start", columns: ouvert.cols, rows: ouvert.rows, reduced: reduit })
+  // le premier écran de l’app, que wterm peint d’un bloc (70 ms, un long frame) : avant le trajet, qu’il figerait
+  // au départ du store ; l’invite, mesurée ensuite, est alors à sa place. Il se fait pendant qu’on appuie.
+  const peint = Promise.race([
+    ecrit.then(() => new Promise((fini) => requestAnimationFrame(() => requestAnimationFrame(fini)))),
+    new Promise((fini) => setTimeout(fini, 400)),
+  ])
+  if (depart && !(await depart)) return fermer(true)
+  if (ferme) return
+  cadre.classList.remove("attente")
+  racine.dataset.terminal = ""
+  racine.style.overflow = "hidden"
+  for (const [meta] of barres) meta.content = getComputedStyle(cadre).getPropertyValue("--fe-bg").trim()
   ouvert.focus()
   if (morphe && !clavier) {
-    // le premier écran de l’app, que wterm peint d’un bloc (70 ms, un long frame) : avant le trajet, qu’il figerait
-    // au départ du store ; l’invite, mesurée ensuite, est alors à sa place
-    await Promise.race([ecrit, new Promise((fini) => setTimeout(fini, 400))])
-    await new Promise((fini) => requestAnimationFrame(() => requestAnimationFrame(fini)))
+    await peint
     if (ferme) return
     // la fenêtre ne change jamais d’échelle : wterm, qui se mesure avec getBoundingClientRect, compterait 950 colonnes
     ouverture = transformation(bouton as HTMLElement, cadre, vitre, barre, invite(surface), true)

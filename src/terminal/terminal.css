@@ -20,6 +20,8 @@
   display: grid; place-items: center;
   padding: calc(env(safe-area-inset-top, 0px) + (var(--entete) - var(--bouton)) / 2) clamp(12px, 3vw, 48px) clamp(12px, 3.2vh, 40px);
 }
+/* préparé pendant qu’on appuie sur le bouton (ouvrir.ts) : à sa place et à sa taille, mais ni vu ni touché */
+.terminal.attente { visibility: hidden; pointer-events: none; }
 /* son fond : des nuées, des dégradés inclinés (ouvrir.ts), sur un grain fin ; peintes une fois, sur
    une couche à elles, la découpe du trajet ne les repeint pas */
 .fenetre {
@@ -116,9 +118,10 @@
 }
 /* le champ caché qui reçoit le clavier : en 16 px, iOS ne zoome pas dessus */
 .terminal textarea { font-size: 16px; }
-/* sur un téléphone, la fenêtre prend tout l’écran ; sa barre passe sous l’encoche */
+/* sur un téléphone, la fenêtre prend tout l’écran, et sa barre la place de l’en-tête, trait compris (global.css) : le
+   bouton s’y étire en grandissant jusqu’à elle. Elle passe sous l’encoche. */
 @media (max-width: 640px) {
-  .terminal { padding: 0; }
+  .terminal { padding: 0; --barre: calc(var(--entete) + 1px); }
   .fenetre { border: 0; border-radius: 0; box-shadow: none; }
   .barre { height: calc(var(--barre) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
   .terminal .wterm { padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); --term-font-size: 12px; }
