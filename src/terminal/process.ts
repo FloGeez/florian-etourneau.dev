@@ -1,6 +1,7 @@
-/* The Node of a terminal app, as far as tui needs it, inside a Web Worker: stdout goes to the page, which paints it
- * in a terminal, and the page's keys, pointer and size come back through stdin. Imported before the app, so that the
- * app finds `process` when it loads. The same idea as the examples of tui-sdk.dev. */
+/* A terminal app inside a Web Worker, as far as tui needs it. Its streams go to runApp (`input`, `output`): what the
+ * app writes goes to the page, which paints it in a terminal, and the page's keys, pointer and size come back. tui
+ * still reads a little from `process` itself (its environment, exit, its signal and crash handlers): a small one, set
+ * here, before tui loads. The same idea as the examples of tui-sdk.dev. */
 
 type Listener = (...args: never[]) => void
 
@@ -12,10 +13,11 @@ const keyed = new Set<(chunk: Uint8Array) => void>()
 let columns = 80
 let rows = 24
 // off and removeListener: one gesture under its two Node names
-const unresize = (_event: string, listener: Listener) => (resized.delete(listener), stdout)
-const unkey = (_event: string, listener: (chunk: Uint8Array) => void) => (keyed.delete(listener), stdin)
+const unresize = (_event: string, listener: Listener) => (resized.delete(listener), output)
+const unkey = (_event: string, listener: (chunk: Uint8Array) => void) => (keyed.delete(listener), input)
 
-const stdout = {
+/** What the app draws: sent to the page. */
+export const output = {
   isTTY: true,
   get columns() {
     return columns
@@ -29,44 +31,35 @@ const stdout = {
   },
   on(event: string, listener: Listener) {
     if (event === "resize") resized.add(listener)
-    return stdout
+    return output
   },
   off: unresize,
   removeListener: unresize,
 }
 
-const stdin = {
+/** The page's keys and pointer. */
+export const input = {
   isTTY: true,
-  fd: 0,
-  setRawMode: () => stdin,
+  setRawMode: () => input,
   on(event: string, listener: (chunk: Uint8Array) => void) {
     if (event === "data") keyed.add(listener)
-    return stdin
+    return input
   },
   off: unkey,
   removeListener: unkey,
-  resume: () => stdin,
-  pause: () => stdin,
+  resume: () => input,
+  pause: () => input,
 }
 
 // signals, exit and crash handlers: a worker has none, so they are kept and never called
 const noop = () => process
 const process = {
   env: { TERM: "xterm-256color", COLORTERM: "truecolor" } as Record<string, string | undefined>,
-  argv: [] as string[],
-  pid: 1,
-  platform: "linux",
-  execPath: "",
   exitCode: undefined as number | undefined,
-  stdout,
-  stderr: stdout,
-  stdin,
-  cwd: () => "/",
-  getuid: () => 0,
-  kill: () => true,
+  // where a crash is told: on the screen
+  stderr: output,
   on: noop,
   off: noop,
-  once: noop,
   exit(code = 0) {
     post({ type: "exit", code })
     self.close()
