@@ -8,7 +8,7 @@
 import { type Frame, Input, type Key, matchesShortcut, paint, type Rect, setCell, text, truncate, widthOf, wrap } from "tui"
 import { ABOUT, answer, bare, card, FOLDERS, type Ink, type Line, NO_LINK, NOMS, parcours, pathOf, PROJECTS, type Suggestion, suggestions, TABS, type Tab } from "./contenu.ts"
 import { play, playing, steer, stop, tick, total } from "./falcon.ts"
-import { type Logo, logo } from "./logo.ts"
+import { logo } from "etourneau/terminal"
 import { animate, atCell, atDot, fly, form, land, landed, PX, setCount, shape, size, write, writing } from "./nuee.ts"
 
 export { calm, useFont } from "./nuee.ts"
@@ -63,7 +63,7 @@ let asked: number | null = null
 let input: { setValue: (value: string) => void } | null = null
 // What a click does, where it was drawn this frame.
 let zones: { x: number; y: number; width: number; act: () => void }[] = []
-const logos = new Map<number, Logo>()
+const logos = new Map<number, ReturnType<typeof logo>>()
 let open = (_url: string) => {}
 // Whether the pointer is on something to click, as the page last heard it: it shows a hand there.
 let hand = false
