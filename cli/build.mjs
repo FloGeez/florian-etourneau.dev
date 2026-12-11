@@ -1,9 +1,10 @@
 /* Builds the terminal into dist/main.js: one file, the font and every dependency inside. */
+import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild"
 
 await esbuild.build({
-  entryPoints: [new URL("main.ts", import.meta.url).pathname.slice(1)].map(decodeURIComponent),
-  outfile: decodeURIComponent(new URL("dist/main.js", import.meta.url).pathname.slice(1)),
+  entryPoints: [fileURLToPath(new URL("main.ts", import.meta.url))],
+  outfile: fileURLToPath(new URL("dist/main.js", import.meta.url)),
   bundle: true,
   platform: "node",
   format: "esm",
