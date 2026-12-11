@@ -1,7 +1,7 @@
 /* The terminal in a Web Worker: its streams and `process` first (process.ts), then tui, the app and the brand's font,
  * fetched together once the page has given the terminal's size. Links go back to the page, which opens them, and so
  * does the hand the pointer shows on what can be clicked. */
-import font from "./bricolage-grotesque-800.woff?url"
+import font from "etourneau/terminal/bricolage-grotesque-800.woff?url"
 import { input, listen, output } from "./process.ts"
 
 listen(async ({ reduced }) => {
