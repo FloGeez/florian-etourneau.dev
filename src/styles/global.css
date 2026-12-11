@@ -9,7 +9,9 @@
 
 /* ——— Base ——— */
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; overflow-x: clip; }
+/* la place de la barre de défilement réservée d’emblée : sinon elle apparaît quand la suite de la page arrive, la page perd
+   sa largeur et la scène de l’accueil, placée avant le premier rendu, bouge */
+html { scroll-behavior: smooth; overflow-x: clip; scrollbar-gutter: stable; }
 body {
   margin: 0; background: var(--fe-bg); color: var(--fe-text);
   font-family: var(--fe-font-heading); font-size: var(--fe-size-body); line-height: var(--fe-leading-body);
@@ -176,6 +178,8 @@ h1 .deux { color: var(--fe-primary); display: block; }
 .indice-tir.a-gauche { flex-direction: row-reverse; }
 .indice-tir.a-gauche svg { transform: scaleX(-1); }
 .indice-tir.parti { opacity: 0; animation: none; }
+/* sans place calculée (avant tir.js), il tomberait sous le fil : invisible jusque-là, puis il apparaît en fondu */
+.indice-tir:not(.place) { opacity: 0; animation: none; }
 /* Le premier tir : BLOCKED BY ÉTOURNEAU ! surgit au point du contre, puis s’efface */
 .contre { position: absolute; margin: 0; transform: translateX(-50%); font: 800 20px/1 var(--fe-font-heading); letter-spacing: .02em; color: var(--fe-accent); white-space: nowrap; pointer-events: none; opacity: 0; }
 .contre.montre { animation: contre 1.3s var(--fe-ease-out) forwards; }

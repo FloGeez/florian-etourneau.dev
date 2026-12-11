@@ -85,6 +85,7 @@ export function initTir({ scene, VB }) {
     indice.classList.toggle('a-gauche', !aDroite);
     indice.style.left = Math.round(aDroite ? droite : Math.max(16, gauche)) + 'px';
     indice.style.top = Math.round((by - VB.y) * k - h / 2) + 'px';
+    indice.classList.add('place');
   };
   /* Le premier tir ne rentre jamais : un étourneau surgit du côté du panier et le contre. Ensuite, « allez, réessaie ».
      L’oiseau fonce sur le point où sera le ballon après contre.duree secondes (chute libre : il n’a rien touché avant). */
