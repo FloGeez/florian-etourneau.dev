@@ -1,0 +1,48 @@
+name: Publish the card to npm
+
+# A cli-v* tag publishes cli/ (npx florian-etourneau) at that version, through npm trusted publishing (no token).
+on:
+  push:
+    tags:
+      - "cli-v*"
+
+permissions:
+  id-token: write # Required for OIDC
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Check that the card has the tag's version
+        working-directory: cli
+        run: node -e "const v = require('./package.json').version; if (v !== process.argv[1]) { console.error('cli/package.json is ' + v + ', not ' + process.argv[1]); process.exit(1); }" "${GITHUB_REF_NAME#cli-v}"
+
+      # the card bundles the site's terminal (src/terminal), whose dependencies are the site's
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix cli
+
+      # a version already on npm is skipped, so that a half-done run can be replayed
+      - name: Publish to npm
+        working-directory: cli
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if npm view "florian-etourneau@$version" version > /dev/null 2>&1; then echo "florian-etourneau@$version is already on npm, skipped"
+          else npm publish; fi
+
+      # after npm, so that a release never announces a version npm does not have; skipped if it already exists
+      - name: Create GitHub Release
+        run: gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "npx florian-etourneau ${GITHUB_REF_NAME#cli-v}" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
