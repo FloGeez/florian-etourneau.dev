@@ -178,8 +178,8 @@ h1 .deux { color: var(--fe-primary); display: block; }
 .indice-tir.a-gauche { flex-direction: row-reverse; }
 .indice-tir.a-gauche svg { transform: scaleX(-1); }
 .indice-tir.parti { opacity: 0; animation: none; }
-/* sans place calculée (avant tir.js), il tomberait sous le fil : invisible jusque-là, puis il apparaît en fondu */
-.indice-tir:not(.place) { opacity: 0; animation: none; }
+/* il n’apparaît qu’une fois le ballon en main (tir.js) : avant, il tomberait même sous le fil, faute de place calculée */
+.indice-tir:not(.pret) { opacity: 0; animation: none; }
 /* Le premier tir : BLOCKED BY ÉTOURNEAU ! surgit au point du contre, puis s’efface */
 .contre { position: absolute; margin: 0; transform: translateX(-50%); font: 800 20px/1 var(--fe-font-heading); letter-spacing: .02em; color: var(--fe-accent); white-space: nowrap; pointer-events: none; opacity: 0; }
 .contre.montre { animation: contre 1.3s var(--fe-ease-out) forwards; }
