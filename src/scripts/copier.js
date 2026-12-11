@@ -9,8 +9,26 @@ export function initCopier() {
     libelle.textContent = texte; statut.textContent = texte === 'Copié' ? 'Adresse copiée' : 'Adresse sélectionnée';
     minuterieCopie = setTimeout(() => { copier.classList.remove('copie'); copier.parentNode.classList.remove('copie-ok'); libelle.textContent = 'Copier'; statut.textContent = ''; }, 2400);
   };
+  initNpx();
   copier.addEventListener('click', () => {
     const repli = () => { const sel = getSelection(), r = document.createRange(); r.selectNodeContents(adresse); sel.removeAllRanges(); sel.addRange(r); confirmer('Sélectionnée'); };
     try { navigator.clipboard.writeText(adresse.textContent.trim()).then(() => confirmer('Copié'), repli); } catch (err) { repli(); }
+  });
+}
+
+/* Copier la commande de la carte de visite (cli/) — l'invite devient une coche, le temps de la lire. */
+function initNpx() {
+  const npx = document.getElementById('npx'), statut = document.getElementById('statut-npx');
+  if (!npx) return;
+  const commande = npx.querySelector('code');
+  let minuterie = 0;
+  npx.addEventListener('click', () => {
+    const fait = (texte) => {
+      clearTimeout(minuterie);
+      npx.classList.add('copie'); statut.textContent = texte;
+      minuterie = setTimeout(() => { npx.classList.remove('copie'); statut.textContent = ''; }, 2000);
+    };
+    const repli = () => { const sel = getSelection(), r = document.createRange(); r.selectNodeContents(commande); sel.removeAllRanges(); sel.addRange(r); fait('Commande sélectionnée'); };
+    try { navigator.clipboard.writeText(commande.textContent.trim()).then(() => fait('Commande copiée'), repli); } catch (err) { repli(); }
   });
 }
