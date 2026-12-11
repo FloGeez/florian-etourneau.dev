@@ -1,0 +1,22 @@
+{
+  "name": "florian-etourneau",
+  "version": "0.1.0",
+  "description": "Florian Etourneau's terminal: a murmuration of starlings in braille, his projects and his career.",
+  "keywords": ["terminal", "tui", "murmuration", "business-card"],
+  "homepage": "https://florian-etourneau.dev",
+  "repository": { "type": "git", "url": "git+https://github.com/FloGeez/florian-etourneau.dev.git", "directory": "cli" },
+  "author": "Florian Etourneau",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "bin": { "florian-etourneau": "dist/main.js" },
+  "files": ["dist"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "npm run build && node dist/main.js",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
