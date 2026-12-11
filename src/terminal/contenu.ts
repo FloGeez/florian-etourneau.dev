@@ -20,6 +20,9 @@ export const ABOUT = IN_PAGE
   ? "Un vrai terminal : tui (Vercel Labs) tourne dans un Web Worker, et le moteur de Ghostty, compilé en wasm, le peint dans ta page."
   : "Le terminal de florian-etourneau.dev, dans le tien : tui (Vercel Labs) tourne dans Node, et ton terminal le peint."
 
+/** In the page, under what it is: it opens in one's own terminal too (cli/), the command lit as the others. */
+export const ELSEWHERE: Line[] = IN_PAGE ? [[["Il existe aussi dans le tien : ", "muted"], ["npx florian-etourneau", "accent"]]] : []
+
 /** What a project without a public link says in its place. */
 export const NO_LINK = "un outil interne, sans lien public"
 
@@ -368,7 +371,7 @@ const COMMANDS: Record<string, Command> = {
   fly: { about: "la nuée repart", run: () => ({ tab: "flock", fly: true, lines: [say("Et ils repartent.")] }) },
   about: {
     about: "ce terminal",
-    run: () => ({ lines: [say(ABOUT)] }),
+    run: () => ({ lines: [say(ABOUT), ...ELSEWHERE] }),
   },
   whoami: { about: "qui je suis", run: () => ({ tab: "home", lines: [say("Florian Etourneau, Lead Product Engineer chez MaxDS, à Rennes.")] }) },
   contact: { about: "m’écrire", run: () => ({ lines: [say(`${EMAIL}, ou le formulaire en bas du site.`)], url: `mailto:${EMAIL}` }) },

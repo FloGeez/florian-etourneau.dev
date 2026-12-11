@@ -6,7 +6,7 @@
  * the links, the folders. A status line at the bottom, as tmux keeps one. It runs in a Web Worker
  * (worker.ts), on the whole screen the site gives it from its header button or Ctrl K (ouvrir.ts). */
 import { type Frame, Input, type Key, matchesShortcut, paint, type Rect, setCell, text, truncate, widthOf, wrap } from "tui"
-import { ABOUT, answer, bare, card, FOLDERS, type Ink, type Line, NO_LINK, NOMS, parcours, pathOf, PROJECTS, type Suggestion, suggestions, TABS, type Tab } from "./contenu.ts"
+import { ABOUT, answer, bare, card, ELSEWHERE, FOLDERS, type Ink, type Line, NO_LINK, NOMS, parcours, pathOf, PROJECTS, type Suggestion, suggestions, TABS, type Tab } from "./contenu.ts"
 import { play, playing, steer, stop, tick, total } from "./falcon.ts"
 import { logo } from "etourneau/terminal"
 import { animate, atCell, atDot, fly, form, land, landed, PX, setCount, shape, size, write, writing } from "./nuee.ts"
@@ -36,6 +36,7 @@ const WIDE = 120
 const MENU = 20
 const WELCOME: Line[] = [
   [[ABOUT, "muted"]],
+  ...ELSEWHERE,
   [["help", "accent"], [" pour les commandes, ", "pale"], ["ls", "accent"], [" pour les fichiers, ou clique un onglet.", "pale"]],
 ]
 
