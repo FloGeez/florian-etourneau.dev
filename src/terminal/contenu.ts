@@ -11,8 +11,14 @@ export { NOMS, parcours }
 /** Without capitals or accents: `neo` is the start of `neofetch`, `nue` of `nuée`. */
 export const bare = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
 
+// Where the terminal runs: in the site's page (a Web Worker, painted by Ghostty in wasm), or in a real one (npx
+// florian-etourneau, under Node).
+const IN_PAGE = typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== "undefined"
+
 /** What this terminal is, as it says it when it opens and to `about`. */
-export const ABOUT = "Un vrai terminal : tui (Vercel Labs) tourne dans un Web Worker, et le moteur de Ghostty, compilé en wasm, le peint dans ta page."
+export const ABOUT = IN_PAGE
+  ? "Un vrai terminal : tui (Vercel Labs) tourne dans un Web Worker, et le moteur de Ghostty, compilé en wasm, le peint dans ta page."
+  : "Le terminal de florian-etourneau.dev, dans le tien : tui (Vercel Labs) tourne dans Node, et ton terminal le peint."
 
 /** What a project without a public link says in its place. */
 export const NO_LINK = "un outil interne, sans lien public"
@@ -25,7 +31,7 @@ export const card = (birds: number): [string, string, string?][] => [
   ["mission", "BPGO · lead dev, expert Angular"],
   ["also", "l’outillage IA de MaxDS"],
   ["stack", "TypeScript · Angular · Node"],
-  ["terminal", "tui · Ghostty en wasm", "(un vrai, tape about)"],
+  IN_PAGE ? ["terminal", "tui · Ghostty en wasm", "(un vrai, tape about)"] : ["terminal", "tui · Node", "(celui du site, tape about)"],
   ["projects", `${PROJECTS.length}`, "→ onglet 2"],
   ["contact", EMAIL],
   ["flock", `${birds} étourneaux en vol`],
