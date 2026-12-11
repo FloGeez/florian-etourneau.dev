@@ -85,7 +85,6 @@ export function initTir({ scene, VB }) {
     indice.classList.toggle('a-gauche', !aDroite);
     indice.style.left = Math.round(aDroite ? droite : Math.max(16, gauche)) + 'px';
     indice.style.top = Math.round((by - VB.y) * k - h / 2) + 'px';
-    indice.classList.add('place');
   };
   /* Le premier tir ne rentre jamais : un étourneau surgit du côté du panier et le contre. Ensuite, « allez, réessaie ».
      L’oiseau fonce sur le point où sera le ballon après contre.duree secondes (chute libre : il n’a rien touché avant). */
@@ -162,7 +161,7 @@ export function initTir({ scene, VB }) {
       dessinerOiseau(); tenir();
       if (b > 0.3) ballon.style.opacity = 1; // le ballon apparaît quand l’aile passe devant le ventre
     }, () => {
-      etat = 'main';
+      etat = 'main'; indice.classList.add('pret'); // le ballon en main : l’indice peut paraître
       // après le contre, l’indice revient une fois : « allez, réessaie »
       if (contre.fait && !contre.relance && indice.classList.contains('parti')) { contre.relance = true; indice.classList.remove('parti'); placerIndice(); }
     });
@@ -264,7 +263,7 @@ export function initTir({ scene, VB }) {
     }
   });
   afficher24(); majTableau(false);
-  if (reduit) { leve = 1; orienter(0); tenir(); } else { leve = 0; dessinerOiseau(); ballon.style.opacity = 0; etat = 'leve'; setTimeout(soulever, 600); }
+  if (reduit) { leve = 1; orienter(0); tenir(); indice.classList.add('pret'); } else { leve = 0; dessinerOiseau(); ballon.style.opacity = 0; etat = 'leve'; setTimeout(soulever, 600); }
   return {
     // Décoller : pas de geste intermédiaire (au défilement, il arrivait trop tard). Le relais vers l’oiseau en vol est immédiat,
     // à la même place et à la même taille ; surRelais reçoit la poitrine (repère de la scène).
