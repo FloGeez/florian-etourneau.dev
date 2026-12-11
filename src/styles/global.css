@@ -530,7 +530,21 @@ h1 .deux { color: var(--fe-primary); display: block; }
 @keyframes dribble-ecrase { 0%, 44% { transform: none; } 50% { transform: scale(1.12, .84); } 56%, 100% { transform: none; } }
 @keyframes dribble-bras { 0%, 100% { transform: translateY(0); } 20% { transform: translateY(1.2px) scaleY(.985); } }
 .bas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding-block: 20px 36px; font-family: var(--fe-font-code); font-size: 14px; font-weight: 500; color: var(--fe-text-muted); }
-.bas span { display: inline-flex; align-items: center; gap: 6px; }
+.bas > span { display: inline-flex; align-items: center; gap: 6px; }
+/* La carte de visite du terminal (cli/) : la commande se copie au clic, son invite devient une coche. D'un seul tenant,
+   et pas sur un téléphone, qui n'a pas de terminal. */
+.bas > .terminal-carte { white-space: nowrap; }
+@media (max-width: 520px) { .bas > .terminal-carte { display: none; } }
+.npx { display: inline-flex; align-items: center; gap: 8px; margin: -4px -8px -4px 2px; padding: 4px 8px; border: 0; border-radius: 6px; background: none; font: inherit; color: var(--fe-text); cursor: pointer; transition: background-color var(--fe-duration-short) var(--fe-ease-out); }
+.npx code { font: inherit; }
+.npx-invite { display: inline-grid; }
+.npx-invite > span { grid-area: 1 / 1; transition: opacity var(--fe-duration-short) var(--fe-ease-out), transform var(--fe-duration-short) var(--fe-ease-out); }
+.npx-invite > span:first-child { color: var(--fe-accent); }
+.npx-invite > span:last-child { color: var(--fe-primary); opacity: 0; transform: scale(.6); }
+.npx.copie .npx-invite > span:first-child { opacity: 0; transform: scale(.6); }
+.npx.copie .npx-invite > span:last-child { opacity: 1; transform: none; }
+@media (hover: hover) { .npx:hover { background: var(--fe-primary-soft); } }
+.npx:active { background: var(--fe-primary-soft); }
 
 /* ——— 404 : air ball ——— */
 .perdu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 48px; align-items: center; min-height: calc(100svh - 68px - 80px); padding-block: 48px; }
