@@ -1,13 +1,12 @@
 /* The site's terminal: tabs as tmux shows them, a home tab as neofetch shows a machine (the starling in braille, a card,
  * the flock flying beside it), the projects to browse, the career, and a tab where the flock takes the whole room and
- * writes, or flees a falcon (falcon.ts). Behind the tabs, folders and files (contenu.ts): `cd` goes from one to the
+ * writes. Behind the tabs, folders and files (contenu.ts): `cd` goes from one to the
  * other. A prompt under them, in a box, with a menu of the commands as one types, Tab to complete and ↑↓ for the
  * history; what a command prints shows above it. Everything answers the mouse too: the tabs, the chips, the projects,
  * the links, the folders. A status line at the bottom, as tmux keeps one. It runs in a Web Worker
  * (worker.ts), on the whole screen the site gives it from its header button or Ctrl K (ouvrir.ts). */
 import { type Frame, Input, type Key, matchesShortcut, paint, type Rect, setCell, text, truncate, widthOf, wrap } from "tui"
 import { ABOUT, answer, bare, card, ELSEWHERE, FOLDERS, type Ink, type Line, NO_LINK, NOMS, parcours, pathOf, PROJECTS, type Suggestion, suggestions, TABS, type Tab } from "./contenu.ts"
-import { play, playing, steer, stop, tick, total } from "./falcon.ts"
 import { logo } from "etourneau/terminal"
 import { animate, atCell, atDot, fly, form, land, landed, PX, setCount, shape, size, write, writing } from "./nuee.ts"
 
@@ -96,16 +95,13 @@ function link(frame: Frame, x: number, y: number, label: string, look: ReturnTyp
 function show(next: Tab) {
   // the welcome is for the first look; one goes elsewhere, it goes
   if (said === WELCOME && next !== tab) said = []
-  if (tab === "flock" && next !== "flock") {
-    stop()
-    fly()
-  }
+  if (tab === "flock" && next !== "flock") fly()
   // the projects' flock draws the chosen one, the career's perches on its lines; elsewhere, it flies
   if ((tab === "projects" || tab === "career") && next !== tab) fly()
   // the flock's tab never opens empty: it greets, and says how to make it write
   if (next === "flock" && tab !== "flock" && !writing()) {
     write("bonjour")
-    said = [[["Fais-leur écrire ce que tu veux : write <mot>. Et fly pour les faire repartir, ou ./falcon pour jouer.", "muted"]]]
+    said = [[["Fais-leur écrire ce que tu veux : write <mot>. Et fly pour les faire repartir.", "muted"]]]
   }
   tab = next
 }
@@ -123,26 +119,12 @@ function run(line: string) {
   if (a.lines) said = a.lines
   if (a.word) write(a.word)
   else if (a.fly) fly()
-  if (a.play) {
-    play()
-    said = [[["Un faucon pèlerin chasse la nuée. Guide-la loin de lui, à la souris ou aux flèches : 40 secondes.", "text"]]]
-  }
   if (a.url) open(a.url)
 }
 
-/** The flock in `rect`, as many birds as the room asks for, or as `flock <n>` said; or the game, while it lasts. */
+/** The flock in `rect`, as many birds as the room asks for, or as `flock <n>` said. */
 function flock(frame: Frame, rect: Rect, count?: number) {
   if (rect.columns < 8 || rect.rows < 3) return
-  if (playing()) {
-    const end = tick(frame, rect)
-    if (end) {
-      said = [
-        [[`${end.saved}`, "accent"], [` étourneaux sur ${total} sauvés du faucon.`, "text"], [end.best && end.saved ? "  Ton record." : "", "program"]],
-        [["play pour rejouer, fly pour les libérer.", "pale"]],
-      ]
-    }
-    return
-  }
   const wanted = count ?? asked ?? Math.max(80, Math.min(1100, Math.round(rect.columns * rect.rows * 0.35)))
   if (wanted !== size()) setCount(wanted)
   animate(frame, rect)
@@ -589,8 +571,6 @@ export function view(frame: Frame) {
 }
 
 export function keys(key: Key) {
-  // in the game, the arrows lead the flock, and Échap ends the game
-  if (playing() && tab === "flock" && !offered.length && steer(key)) return true
   // Échap closes the menu first, then the terminal
   if (matchesShortcut(key, "escape")) {
     if (!offered.length) process.exit(0)

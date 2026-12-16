@@ -1,6 +1,6 @@
 # florian-etourneau
 
-The terminal of [florian-etourneau.dev](https://florian-etourneau.dev), in yours: a murmuration of starlings in braille, my projects, my career, and a falcon to flee.
+The terminal of [florian-etourneau.dev](https://florian-etourneau.dev), in yours: a murmuration of starlings in braille, my projects and my career.
 
 ```sh
 npx florian-etourneau

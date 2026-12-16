@@ -110,8 +110,6 @@ interface Answer {
   /** The project to show in its tab. */
   project?: number
   url?: string
-  /** The falcon's game starts. */
-  play?: boolean
   exit?: boolean
   /** No command has this name: Enter then takes the menu's choice. */
   unknown?: boolean
@@ -187,7 +185,7 @@ export const FOLDERS: Record<Tab, File[]> = {
     },
     {
       name: ".plan",
-      text: () => [say("Tu fouilles, j’aime ça.", "text"), say("Un faucon rôde dans ~/flock. cd flock, puis ./falcon.", "muted")],
+      text: () => [say("Tu fouilles, j’aime ça.", "text"), say("Dans ~/flock, write <mot> : la nuée l’écrit.", "muted")],
     },
   ],
   projects: PROJECTS.map(projectFile),
@@ -201,13 +199,7 @@ export const FOLDERS: Record<Tab, File[]> = {
         [],
         [["write <mot>", "accent"], ["  elle l’écrit", "muted"]],
         [["fly        ", "accent"], ["  elle repart", "muted"]],
-        [["./falcon   ", "accent"], ["  un faucon chasse, à toi de la sauver", "muted"]],
       ],
-    },
-    {
-      name: "falcon",
-      program: true,
-      text: () => [say("ELF 64-bit, un faucon pèlerin. Ça se lance : ./falcon", "pale")],
     },
     {
       name: "murmuration.ts",
@@ -280,7 +272,6 @@ function tree(): Line[] {
 
 /** What a file does when it is opened: its link, its program, or, for a text, what `cat` shows. */
 function openFile(file: File, birds: number): Answer {
-  if (file.program) return { play: true, tab: "flock" }
   if (file.url) return { url: file.url, project: file.project, tab: file.project != null ? "projects" : undefined, lines: [say(`Ouvert : ${file.url.replace(/^mailto:|^https:\/\//, "")}`)] }
   return { lines: file.text(birds), project: file.project }
 }
@@ -348,7 +339,6 @@ const COMMANDS: Record<string, Command> = {
   },
   tree: { about: "tout, d’un coup", run: () => ({ lines: tree() }) },
   pwd: { about: "où je suis", run: (_, here) => ({ lines: [say(`/home/florian${pathOf(here).slice(1)}`, "text")] }) },
-  play: { about: "un faucon chasse la nuée", run: () => ({ play: true, tab: "flock" }) },
   projects: { about: "ce que je construis", run: () => ({ tab: "projects", lines: [say("↑↓ pour parcourir, ⏎ pour ouvrir.")] }) },
   career: { about: "d’où je viens", run: () => ({ tab: "career" }) },
   flock: {
@@ -414,11 +404,6 @@ const ALIASES: Record<string, string> = {
   vol: "fly",
   clear: "fly",
   uname: "about",
-  jouer: "play",
-  jeu: "play",
-  game: "play",
-  falcon: "play",
-  faucon: "play",
   mail: "contact",
   quit: "exit",
 }
@@ -431,7 +416,7 @@ export function answer(input: string, here: Tab, birds: number): Answer | null {
   const trimmed = input.trim()
   const [name = "", ...words] = trimmed.split(/\s+/)
   if (!name) return null
-  // a program, as a shell runs one: ./falcon, or its path from elsewhere
+  // a program, as a shell runs one: ./name, or its path from elsewhere
   if (name.includes("/") || name.startsWith(".")) {
     const { file } = resolve(name, here)
     if (file?.program) return openFile(file, birds)
